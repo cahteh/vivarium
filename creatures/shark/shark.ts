@@ -1,0 +1,358 @@
+// The shark: a shadow far below the surface, seen from straight above.
+//
+// It lives in an environment that gives it water to be seen through and a light to be lit by
+// (see environments/murky-depths). It draws two layers into the environment's box:
+//   body : the body, fins and two propeller wakes, drawn on a 2D canvas, then bent by the water.
+//          It sits below the light, so the net of light slides across its back.
+//   cast : the shadow the body throws on the water below it. Same outline, softer, a little
+//          larger, set off away from the light. It sits above the light, so the net is dimmed
+//          inside it. The gap between body and cast shadow is what shows depth.
+//
+// Map of this file
+//   1. Body shape     how wide the shark is along its length
+//   2. shark()        set up the layers, then each frame: sense, decide, swim, draw
+//      2a. Layers     body and cast shadow, both seen through the water
+//      2b. Size       canvases follow the box; the shark is a fifth of the width, 150-300 px
+//      2c. Swimmer    position, heading, speed, tail, and what it is doing now (mode)
+//      2d. Body       the spine, laid along the path the head swam, and points on the outline
+//      2e. Draw       wakes, body, fins, tail fin, cast shadow
+//      2f. Frame      sense the pointer, choose a goal, swim to it, draw
+//      2g. Start      play only while on screen; one still frame for reduced motion
+// Original code. No dependencies.
+import type { MurkyDepths } from "../../environments/murky-depths/murky-depths";
+
+// ─── 1. Body shape ────────────────────────────────────────────────────────────
+// Half-width of the body along its length (0 = snout, 1 = tail tip), as a share of length.
+const PROFILE: [number, number][] = [[0, 0], [0.02, 0.026], [0.07, 0.052], [0.15, 0.073], [0.25, 0.085], [0.35, 0.087], [0.46, 0.078], [0.58, 0.058], [0.7, 0.036], [0.79, 0.02], [0.85, 0.013], [0.88, 0.015], [0.92, 0.008], [1, 0.003]];
+const halfWidth = (s: number) => {
+  for (let k = 1; k < PROFILE.length; k++) {
+    const [s1, w1] = PROFILE[k];
+    if (s <= s1) { const [s0, w0] = PROFILE[k - 1]; const u = (s - s0) / (s1 - s0); return w0 + (w1 - w0) * (u * u * (3 - 2 * u)); }
+  }
+  return 0;
+};
+
+type Pt = { x: number; y: number; t: number };
+
+// ─── 2. shark() ───────────────────────────────────────────────────────────────
+// Puts a shark in the environment and returns a function that removes it.
+export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const box = env.box;
+  // 2a. Layers
+  const layer = (name: string, after: boolean) => {
+    const c = document.createElement("canvas");
+    c.className = name; c.setAttribute("aria-hidden", "true");
+    if (after) env.light.after(c); else env.light.before(c);
+    return c;
+  };
+  const bodyC = layer("body", false), castC = layer("cast", true);
+  const bodyL = env.through(bodyC), castL = env.through(castC);
+  let ctx = bodyL.ctx;
+  const S = bodyL.S;
+  let bend = 0.0015; // how far the water bends the shadow: a faint ripple, a touch more when it moves fast
+  let rip = 1; // how much the ripples pull at the outline being drawn (more for the cast shadow)
+  const show = (wt: number) => { bodyL.show(wt, bend); castL.show(wt, bend * 1.2); };
+
+  let W = 0, H = 0, L = 0; // box width and height, shark length
+  let leanNow = 0; // which side the pointer is on, -1..1; the shafts of light lean that way
+
+  // 2b. Size
+  const size = () => {
+    W = box.clientWidth; H = box.clientHeight;
+    L = Math.max(150, Math.min(W * 0.2, 300)); // small: it is far below
+    bodyL.size(Math.round(W * S), Math.round(H * S)); castL.size(Math.round(W * castL.S), Math.round(H * castL.S));
+    env.size();
+  };
+  size();
+
+  // 2c. Swimmer
+  // Modes: wander (rests and roams the edges), notice (turns to the pointer), through (swims
+  // through it), cross (on to the far side), look (one look back), hang (floats where it is),
+  // run (a fast lap along one side).
+  let x = W * 0.14, y = H * 0.55, th = 0.12, turn = 0, phase = 0;
+  const wakes: [Pt[], Pt[]] = [[], []];
+  let wt = 0; // water time, for the ripples
+  let tx = 0, ty = 0, until = 1.5 + Math.random() * 2, resting = true; // wander target, time left in this state
+  let vel = 0, effort = 0, beat = 0.1, stroke = 0, beating = false; // speed, tail effort 0..1, tail swing, time left in this beat or glide
+  let px = -1, py = -1, sensed = 0; // pointer, and when it last moved
+  let mode: "wander" | "notice" | "through" | "cross" | "hang" | "run" | "look" = "wander";
+  let route: [number, number][] = []; // a fast run: the points still to pass
+  let bx = 0, by = 0; // where the pointer was when it swam through it
+  let qx = 0, qy = 0, cool = 0, left = 0; // where it was sent, time before the pointer can draw it again, time left in this mode
+
+  const onMove = (e: PointerEvent) => { const r = box.getBoundingClientRect(); px = e.clientX - r.left; py = e.clientY - r.top; sensed = performance.now(); };
+  const onLeave = () => { px = -1; };
+
+  // 2d. Body
+  // pose() lays the spine behind the snout and bends it with the tail beat and the turn.
+  // on(s, side) gives a point on the body: s along the length (0 snout, 1 tail), side across it.
+  let spine: { x: number; y: number; nx: number; ny: number }[] = [];
+  const N = 30;
+  // The head leads and the body follows: the spine is laid along the path the snout has just
+  // travelled (trail), not as a stiff rod behind it. In a turn the tail comes round after the head
+  // instead of swinging out sideways. The tail beat is then added across that path.
+  const trail: { x: number; y: number }[] = [];
+  const pose = () => {
+    const base: { x: number; y: number }[] = [];
+    let px0 = x, py0 = y, k0 = 0, used = 0; // walking back along the trail from the snout
+    let dirx = -Math.cos(th), diry = -Math.sin(th);
+    for (let k = 0; k <= N; k++) {
+      let need = (k / N) * L - used;
+      while (need > 0) {
+        if (k0 < trail.length) {
+          const q = trail[k0], dx = q.x - px0, dy = q.y - py0, d = Math.hypot(dx, dy);
+          if (d < 1e-3) { k0++; continue; }
+          dirx = dx / d; diry = dy / d;
+          if (d > need) { px0 += dirx * need; py0 += diry * need; used += need; need = 0; }
+          else { px0 = q.x; py0 = q.y; used += d; need -= d; k0++; }
+        } else { px0 += dirx * need; py0 += diry * need; used += need; need = 0; } // no path yet: straight on
+      }
+      base.push({ x: px0, y: py0 });
+    }
+    const pts = base.map((p, k) => {
+      const s = k / N, a = base[Math.max(0, k - 1)], b = base[Math.min(N, k + 1)];
+      const dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy) || 1;
+      const sway = beat * (0.09 * Math.sin(phase - s * 2.6) * s * s + 0.008 * Math.sin(phase - 0.6) * (1 - s)) * L;
+      return { x: p.x + (-dy / d) * sway, y: p.y + (dx / d) * sway };
+    });
+    spine = pts.map((p, k) => {
+      const a = pts[Math.max(0, k - 1)], b = pts[Math.min(N, k + 1)];
+      const dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy) || 1;
+      return { x: p.x, y: p.y, nx: -dy / d, ny: dx / d };
+    });
+  };
+  const on = (s: number, side: number) => {
+    const f = Math.min(N - 0.001, Math.max(0, s * N)), k = f | 0, u = f - k, a = spine[k], b = spine[k + 1];
+    const nx = a.nx + (b.nx - a.nx) * u, ny = a.ny + (b.ny - a.ny) * u;
+    const qx = a.x + (b.x - a.x) * u + nx * side * L, qy = a.y + (b.y - a.y) * u + ny * side * L;
+    // seen through moving water: slow ripples bend the outline, more at the edges than on the spine
+    const k1 = Math.sin(qx * 0.026 + qy * 0.014 + wt * 0.9), k2 = Math.cos(qy * 0.034 - qx * 0.01 - wt * 0.65), k3 = Math.sin((qx + qy) * 0.042 + wt * 1.3);
+    const amp = L * (0.002 + Math.abs(side) * 0.007) * rip;
+    return [qx + (k1 + k3 * 0.25) * amp, qy + (k2 - k3 * 0.25) * amp] as const;
+  };
+
+  const fin = (s0: number, s1: number, tipS: number, tipOut0: number, sign: number) => {
+    // in a turn the body banks: seen from above, the inside fin shortens and the outside one lengthens
+    const tipOut = tipOut0 * (1 - 0.15 * sign * Math.max(-1, Math.min(1, turn / 0.55)));
+    const [ax, ay] = on(s0, sign * halfWidth(s0) * 0.8), [bx, by] = on(s1, sign * halfWidth(s1) * 0.8);
+    const [tx, ty] = on(tipS, sign * tipOut), [c1x, c1y] = on((s0 + tipS) / 2 - 0.02, sign * tipOut * 0.72), [c2x, c2y] = on((s1 + tipS) / 2 + 0.03, sign * tipOut * 0.42);
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(c1x, c1y, tx, ty); ctx.quadraticCurveTo(c2x, c2y, bx, by); ctx.closePath(); ctx.fill();
+  };
+
+  // 2e. Draw
+  const draw = (now: number) => {
+    ctx.setTransform(S, 0, 0, S, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    // two wake trails, one per propeller: faint, widening, gone in a few seconds
+    ctx.lineCap = "round";
+    for (const w of wakes) {
+      for (let k = 1; k < w.length; k++) {
+        const age = (now - w[k].t) / 9000;
+        if (age > 1) continue;
+        ctx.strokeStyle = `rgba(150, 205, 240, ${0.1 * (1 - age) * (1 - age)})`;
+        ctx.lineWidth = 1 + age * 8;
+        ctx.beginPath(); ctx.moveTo(w[k - 1].x, w[k - 1].y); ctx.lineTo(w[k].x, w[k].y); ctx.stroke();
+      }
+    }
+
+    // the body: a soft edge, softer and fainter the deeper it is
+    ctx.globalAlpha = 0.92 - 0.22 * depth;
+    ctx.shadowColor = "rgba(1, 5, 12, 0.55)"; ctx.shadowBlur = L * 0.05 * (1 + 0.5 * depth) * S;
+    shape();
+    ctx.globalAlpha = 1;
+
+    // The cast shadow: the same outline thrown on the water below, away from the light. Larger and
+    // softer than the body, further from it when the shark is shallow, close under it when deep.
+    {
+      const b = ctx; ctx = castL.ctx; rip = 1.2;
+      ctx.setTransform(castL.S, 0, 0, castL.S, 0, 0); ctx.clearRect(0, 0, W, H);
+      const mx = x - Math.cos(th) * L * 0.42, my = y - Math.sin(th) * L * 0.42; // middle of the body
+      ctx.save();
+      ctx.translate(mx + castX, my + castY); ctx.scale(1.06, 1.06); ctx.translate(-mx, -my);
+      ctx.globalAlpha = castA;
+      ctx.shadowColor = "rgba(1, 5, 12, 0.7)"; ctx.shadowBlur = L * 0.14 * (1 + 0.5 * depth) * castL.S;
+      shape();
+      ctx.restore();
+      // not under the body itself: there the light on its back is left alone
+      rip = 1; ctx.globalCompositeOperation = "destination-out"; ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+      shape();
+      ctx.globalCompositeOperation = "source-over";
+      ctx = b;
+    }
+  };
+
+  // Depth and the cast shadow, set each frame in 2f.
+  let depth = 0.4, castX = 0, castY = 0, castA = 0.45;
+  const shape = () => {
+    ctx.fillStyle = "rgb(1, 5, 12)";
+    ctx.beginPath();
+    for (let k = 0; k <= N; k++) { const s = k / N, [qx, qy] = on(s, halfWidth(s)); if (k) ctx.lineTo(qx, qy); else ctx.moveTo(qx, qy); }
+    for (let k = N; k >= 0; k--) { const s = k / N, [qx, qy] = on(s, -halfWidth(s)); ctx.lineTo(qx, qy); }
+    ctx.closePath(); ctx.fill();
+    for (const sign of [1, -1]) {
+      fin(0.235, 0.335, 0.45, 0.172, sign); // pectoral: long, narrow, swept back
+      fin(0.6, 0.66, 0.7, 0.05, sign); // pelvic: small
+    }
+    // Tail fin. It stands upright, so from straight above it is a thin blade. As the tail sweeps
+    // across, the fin turns its face to the water and its outline shows for a moment on that side.
+    const [r0x, r0y] = on(0.875, 0.007), [r1x, r1y] = on(0.875, -0.007), [tpx, tpy] = on(1, 0);
+    ctx.beginPath(); ctx.moveTo(r0x, r0y); ctx.lineTo(tpx, tpy); ctx.lineTo(r1x, r1y); ctx.closePath(); ctx.fill();
+    const sweep = beat * Math.cos(phase - 2.6) - turn * 1.2; // which way, and how hard, the tail is moving
+    const w = Math.max(-1, Math.min(1, sweep)) * 0.085;
+    if (Math.abs(w) > 0.004) {
+      const [ax, ay] = on(0.87, 0), [ux, uy] = on(1, w), [c1x, c1y] = on(0.93, w * 0.75), [nx, ny] = on(0.955, w * 0.2), [lx2, ly2] = on(0.975, -w * 0.4), [c2x, c2y] = on(0.93, -w * 0.3);
+      ctx.save(); ctx.shadowBlur = 0; ctx.globalAlpha *= 0.3 + 0.35 * Math.min(1, Math.abs(sweep));
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(c1x, c1y, ux, uy); ctx.lineTo(nx, ny); ctx.lineTo(lx2, ly2); ctx.quadraticCurveTo(c2x, c2y, ax, ay); ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+    ctx.shadowBlur = 0;
+  };
+
+  // 2f. Frame
+  let last = 0, t = 0, raf = 0, visible = false;
+  const frame = (now: number) => {
+    raf = requestAnimationFrame(frame);
+    if (now - last < 30) return; // ~30 fps is plenty for slow water
+    const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now; t += dt;
+
+    // How a shark moves. It is only pushed forward by its tail, so:
+    //   resting  : no tail beat, no travel. It hangs in place; the body sways very slightly.
+    //   swimming : a few tail beats build speed, then it glides straight on that speed, then beats again.
+    // It cannot slide sideways or turn on the spot: it always travels along its own heading,
+    // and it turns only as fast as it is moving.
+    cool -= dt; left -= dt;
+    const fresh = px >= 0 && now - sensed < 2500; // the pointer is on the water and moving
+    const pd = px >= 0 ? Math.hypot(px - x, py - y) : 1e9;
+    const R = Math.max(360, W / 2); // how far off it notices the pointer
+    leanNow += ((px >= 0 ? (px / W - 0.5) * 2 : 0) - leanNow) * Math.min(1, dt * 0.8);
+    const home = () => { mode = "wander"; resting = true; until = 2 + Math.random() * 3; };
+
+    // sense: the pointer. Near enough and moving: it swims through it; a little further: it turns to look.
+    if (mode === "wander" || mode === "notice") {
+      if (fresh && cool <= 0 && pd < R * 0.8) { mode = "through"; qx = px; qy = py; left = 22; }
+      else if (fresh && pd < R) { mode = "notice"; left = 3; }
+    }
+    if (left <= 0 && mode !== "wander") home();
+
+    // decide: what it is doing: "go" swims to a point, "face" comes about to look at one, "idle" hangs still
+    let gx = tx, gy = ty, act: "wander" | "go" | "face" | "idle" = "wander", pace = 1;
+    if (mode === "wander") {
+      until -= dt;
+      const near = Math.hypot(tx - x, ty - y) < L * 0.9;
+      if (resting ? until <= 0 : until <= 0 || near) {
+        resting = !resting;
+        if (resting) until = 4 + Math.random() * 5;
+        else {
+          // mostly the edges of the water; now and then it crosses the middle
+          const edge = Math.random() < 0.85, side = Math.random() < 0.5 ? 0 : 1, pick = Math.random();
+          tx = W * (edge ? (side ? 0.86 + Math.random() * 0.1 : 0.04 + Math.random() * 0.1) : 0.25 + Math.random() * 0.5);
+          ty = H * (0.14 + Math.random() * 0.6); until = 22 + Math.random() * 12; stroke = 0; beating = true;
+          if (pick < 0.16) { ty = -L * 2.1; tx = W * (0.15 + Math.random() * 0.7); until = 40; } // off the top: it rests just out of sight, under the section above
+          else if (pick < 0.42) ty = H * (0.76 + Math.random() * 0.17); // down by the footer, where it likes to be
+          else if (pick < 0.62) {
+            // a fast run along one side: down and up it, and either across to the other side and back, or back the same way
+            const near = x < W / 2 ? 0.07 : 0.93, far = 1 - near, top = H * 0.1, low = H * 0.9, a = y < H / 2 ? top : low, b = a === top ? low : top;
+            route = Math.random() < 0.5 ? [[W * near, a], [W * near, b], [W * far, b], [W * far, a], [W * near, a]] : [[W * near, a], [W * near, b], [W * (near < 0.5 ? near + 0.12 : near - 0.12), b], [W * near, a]];
+            mode = "run"; left = 90; resting = true; until = 12 + Math.random() * 10;
+          }
+        }
+      }
+      gx = tx; gy = ty;
+    } else if (mode === "notice") { act = "face"; gx = px >= 0 ? px : x + Math.cos(th); gy = px >= 0 ? py : y + Math.sin(th); }
+    else if (mode === "through") { // straight through the pointer, then either on to the far side or it stops and floats there
+      if (fresh) { qx = px; qy = py; }
+      act = "go"; pace = 1.5; gx = qx; gy = qy;
+      if (Math.hypot(qx - x, qy - y) < L * 0.45) {
+        cool = 5; bx = qx; by = qy;
+        if (Math.random() < 0.5) { mode = "hang"; left = 6 + Math.random() * 6; }
+        else { mode = "cross"; left = 40; qx = Math.cos(th) > 0 ? W * 0.93 : W * 0.07; qy = Math.max(H * 0.15, Math.min(H * 0.85, y + Math.tan(Math.max(-0.6, Math.min(0.6, Math.sin(th)))) * Math.abs(qx - x))); }
+      }
+    } else if (mode === "cross") { act = "go"; pace = 0.9; gx = qx; gy = qy; if (Math.hypot(qx - x, qy - y) < L * 0.9) { mode = "look"; left = 6; } } // across: one slow look back at where the pointer was
+    else if (mode === "look") { act = "face"; gx = bx; gy = by; }
+    else if (mode === "hang") act = "idle"; // it floats where the pointer was, then wanders off
+    else if (mode === "run") {
+      act = "go"; pace = 2.8; gx = route[0][0]; gy = route[0][1];
+      if (Math.hypot(gx - x, gy - y) < L * 0.8) { route.shift(); if (!route.length) home(); }
+    }
+
+    // swim: burst and glide
+    stroke -= dt;
+    if (act === "wander" && !resting && stroke <= 0) { beating = !beating; stroke = beating ? 2.4 + Math.random() * 1.6 : 1.2 + Math.random() * 1.4; }
+    let d = Math.atan2(gy - y, gx - x) - th;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    const facing = Math.abs(d) < 0.5;
+    const still = act === "idle" || (act === "wander" && resting) || (act === "face" && Math.abs(d) < 0.16);
+    // sent somewhere: first a few small beats to come about, then an even, unhurried swim
+    const fast = mode === "run" || mode === "through";
+    // Its turning arc: tight when slow, wider at speed. A goal too close to come round to cannot be
+    // reached by turning harder, so it first swims clear in a straight line, then turns back to it.
+    const Rt = L * (0.3 + 0.6 * Math.min(1, vel / (L * 0.38)));
+    const clear = !still && !facing && (act === "go" || act === "face") && Math.hypot(gx - x, gy - y) < 2.2 * Rt;
+    const push = still ? 0 : act === "go" ? (facing || fast ? pace : clear ? 0.8 : 0.5) : act === "face" ? (clear ? 0.8 : 0.45) : beating ? 1 : 0;
+    effort += (push - effort) * Math.min(1, dt * 1.6);
+    vel += (effort * L * 0.16 - vel * 0.42) * dt; // thrust from the tail, drag from the water
+    // At rest it does not turn. It may drift a little, slowly, straight along its own line.
+    const drift = act === "idle" || (act === "wander" && resting) ? L * 0.01 : 0;
+    if (still && vel < Math.max(drift, L * 0.004)) vel = drift;
+
+    const grip = Math.min(1, vel / (L * 0.12)); // steering needs way on: no turning on the spot
+    const lim = fast ? 1.1 : 0.55;
+    const want = still || clear ? 0 : Math.max(-lim, Math.min(lim, d * (fast ? 1.2 : 0.6)));
+    bend += ((0.0015 + 0.002 * Math.min(1, vel / (L * 0.2)) + 0.0015 * Math.abs(turn)) - bend) * Math.min(1, dt * 2);
+    turn += (want - turn) * Math.min(1, dt * (fast ? 2.4 : 1.4));
+    // it turns only as tightly as its speed allows: the head swims an arc about a body length wide or more
+    const arcMax = still ? 0 : vel / Rt;
+    th += Math.max(-arcMax, Math.min(arcMax, turn * grip)) * dt;
+    x += Math.cos(th) * vel * dt; y += Math.sin(th) * vel * dt;
+    if (!trail.length || Math.hypot(x - trail[0].x, y - trail[0].y) > 1.5) { trail.unshift({ x, y }); if (trail.length > 500) trail.length = 500; }
+    beat += ((still ? 0.1 : 0.5 + 0.5 * Math.min(1.25, effort)) - beat) * Math.min(1, dt * 1.2); // how far the tail swings
+    phase += dt * (0.35 + 2.3 * effort); wt = t;
+
+    // depth and light: shallow at the top of the box, deep at the bottom. The cast shadow falls
+    // away from where the environment's shafts of light come from.
+    depth += (Math.max(0, Math.min(1, y / H)) - depth) * Math.min(1, dt * 1.5);
+    {
+      const s = env.shafts(leanNow);
+      let dx = x - s.x, dy = y - s.y; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+      const far = L * (0.3 - 0.22 * depth);
+      const k = Math.min(1, dt * 2.5);
+      castX += (dx * far - castX) * k; castY += (dy * far - castY) * k;
+      castA += (0.45 * (1 - 0.75 * depth) - castA) * k;
+    }
+
+    // draw
+    pose();
+    wakes.forEach((w, k) => {
+      const [wx, wy] = on(0.5, (k ? 1 : -1) * 0.03); // from mid body, where the tail beat barely moves it, so the wake runs smooth
+      if (effort > 0.5) w.push({ x: wx, y: wy, t: now });
+      while (w.length && now - w[0].t > 9000) w.shift();
+    });
+    draw(now); show(t * 0.3); env.draw(t * 0.3, leanNow);
+  };
+
+  // 2g. Start
+  const still1 = () => { // one finished frame, for reduced motion
+    x = W * 0.58; y = H * 0.4; th = -0.25; phase = 1.2; turn = 0.1; depth = 0.4; castX = L * 0.04; castY = L * 0.2; castA = 0.32; trail.length = 0; pose();
+    const now = performance.now();
+    for (let k = 0; k < 60; k++) wakes.forEach((w, j) => w.unshift({ x: on(0.93, (j ? 1 : -1) * 0.03)[0] - Math.cos(th) * k * 6, y: on(0.93, (j ? 1 : -1) * 0.03)[1] - Math.sin(th) * k * 6, t: now - k * 150 }));
+    draw(now); show(3.0); env.draw(3.0);
+  };
+
+  const io = new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting;
+    cancelAnimationFrame(raf);
+    if (visible && !still) { last = performance.now(); raf = requestAnimationFrame(frame); }
+  });
+  const onSize = () => { size(); if (still) { wakes[0].length = wakes[1].length = 0; still1(); } };
+  addEventListener("resize", onSize);
+  // pointer on the water
+  const listeners: [EventTarget, string, EventListener][] = [[box, "pointermove", onMove as EventListener], [box, "pointerleave", onLeave]];
+  if (still) still1();
+  else { io.observe(box); for (const [el, ev, fn] of listeners) el.addEventListener(ev, fn); }
+
+  return () => {
+    cancelAnimationFrame(raf); io.disconnect(); removeEventListener("resize", onSize);
+    for (const [el, ev, fn] of listeners) el.removeEventListener(ev, fn);
+    bodyC.remove(); castC.remove();
+  };
+}

@@ -1,0 +1,8 @@
+/* Murky depths: the box, its dark water, and how each layer sits in it. */
+.murky-depths { position: relative; overflow: hidden; background: linear-gradient(#060b14 0, #07162a 32%, #050e1a 62%, #03070d 100%); }
+.murky-depths > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* the light: faint, soft, and fading out toward the bottom, where the water is deepest */
+.murky-depths > .light { mix-blend-mode: screen; opacity: 0.2; filter: blur(4px); -webkit-mask-image: linear-gradient(transparent 0, #000 28%, rgb(0 0 0 / 0.3) 62%, transparent 92%); mask-image: linear-gradient(transparent 0, #000 28%, rgb(0 0 0 / 0.3) 62%, transparent 92%); }
+/* a creature's body sits under the light; the shadow it casts sits over it */
+.murky-depths > .body { filter: blur(2.5px); opacity: 0.9; }
+.murky-depths > .cast { filter: blur(5px); }
