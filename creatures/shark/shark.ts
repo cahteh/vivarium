@@ -25,7 +25,7 @@ import type { MurkyDepths } from "../../environments/murky-depths/murky-depths";
 // Half-width of the body along its length (0 = snout, 1 = tail tip), as a share of length.
 // A great white (Carcharodon carcharias): a cone of a snout, a heavy body that is widest just ahead
 // of the pectoral fins, a slight taper, and a thick tail stalk with a flat keel on each side.
-const PROFILE: [number, number][] = [[0, 0], [0.015, 0.009], [0.045, 0.027], [0.09, 0.05], [0.14, 0.07], [0.19, 0.084], [0.235, 0.09], [0.28, 0.09], [0.36, 0.088], [0.48, 0.082], [0.6, 0.07], [0.72, 0.055], [0.81, 0.039], [0.86, 0.03], [0.885, 0.033], [0.925, 0.016], [1, 0.004]];
+const PROFILE: [number, number][] = [[0, 0], [0.015, 0.009], [0.045, 0.027], [0.09, 0.05], [0.14, 0.07], [0.2, 0.084], [0.25, 0.09], [0.3, 0.09], [0.36, 0.088], [0.48, 0.082], [0.6, 0.07], [0.72, 0.055], [0.81, 0.039], [0.87, 0.03], [0.9, 0.033], [0.935, 0.017], [1, 0.004]];
 const halfWidth = (s: number) => {
   for (let k = 1; k < PROFILE.length; k++) {
     const [s1, w1] = PROFILE[k];
@@ -199,30 +199,31 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     ctx.closePath(); ctx.fill();
     const roll = Math.max(-1, Math.min(1, turn / 0.55));
     for (const sign of [1, -1]) {
-      fin(0.265, 0.36, 0.43, 0.215, sign); // pectoral: long and broad, held straight out like a wing, the tip swept back
+      fin(0.285, 0.38, 0.45, 0.215, sign); // pectoral: long and broad, held straight out like a wing, the tip swept back
       // pelvic: a small pair set low on the belly, mostly hidden under the body from above. As the
       // body rolls in a turn or with the tail beat, one tip comes clear on that side, rarely both.
       const peek = sign * (roll * 0.9 + 0.7 * beat * Math.sin(phase - 1.6));
       fin(0.61, 0.655, 0.685, halfWidth(0.67) + 0.004 + 0.02 * Math.max(-1, Math.min(1, peek)), sign);
     }
-    // Tail fin: a tall crescent, the upper lobe a little longer than the lower. It stands upright, so
+    // Tail fin: a tall crescent at the very end of the stalk, the upper lobe a little longer than the
+    // lower, their two tips on one line across the body. It stands upright, so
     // from straight above it is a thin blade. As the tail sweeps across, the fin turns its face to
     // the water and a sliver of the upper lobe shows on that side. The full crescent is seen in its cast shadow.
-    const [r0x, r0y] = on(0.885, 0.013), [r1x, r1y] = on(0.885, -0.013), [tpx, tpy] = on(1, 0);
+    const [r0x, r0y] = on(0.925, 0.014), [r1x, r1y] = on(0.925, -0.014), [tpx, tpy] = on(1, 0);
     ctx.beginPath(); ctx.moveTo(r0x, r0y); ctx.lineTo(tpx, tpy); ctx.lineTo(r1x, r1y); ctx.closePath(); ctx.fill();
     if (inCast) {
       // In the cast shadow the light comes in at a slant, so the upright fins are thrown out sideways:
       // the dorsal as a swept triangle off the back, the tail as its full crescent.
       const cl = Math.hypot(castX, castY) || 1, ux = castX / cl, uy = castY / cl;
       const up = (s: number, h: number) => { const [qx, qy] = on(s, 0); return [qx + ux * h * L, qy + uy * h * L] as const; };
-      const [d0x, d0y] = on(0.35, 0), [d1x, d1y] = on(0.49, 0), [dtx, dty] = up(0.485, 0.1), [dc1x, dc1y] = up(0.4, 0.085), [dc2x, dc2y] = up(0.465, 0.03);
+      const [d0x, d0y] = on(0.37, 0), [d1x, d1y] = on(0.515, 0), [dtx, dty] = up(0.51, 0.105), [dc1x, dc1y] = up(0.42, 0.09), [dc2x, dc2y] = up(0.49, 0.03);
       ctx.beginPath(); ctx.moveTo(d0x, d0y); ctx.quadraticCurveTo(dc1x, dc1y, dtx, dty); ctx.quadraticCurveTo(dc2x, dc2y, d1x, d1y); ctx.closePath(); ctx.fill();
       // the two small fins near the tail: the second dorsal above, the anal fin below and a little behind it
       for (const [s0, sT, s1, h] of [[0.765, 0.812, 0.815, 0.026], [0.795, 0.84, 0.842, -0.024]] as const) {
         const [ax, ay] = on(s0, 0), [bx2, by2] = on(s1, 0), [tx2, ty2] = up(sT, h), [cx2, cy2] = up((s0 + sT) / 2, h * 0.8);
         ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(cx2, cy2, tx2, ty2); ctx.lineTo(bx2, by2); ctx.closePath(); ctx.fill();
       }
-      const [t0x, t0y] = on(0.895, 0), [tux, tuy] = up(1, 0.115), [tc1x, tc1y] = up(0.93, 0.08), [tnx, tny] = on(0.955, 0), [tlx, tly] = up(0.99, -0.085), [tc2x, tc2y] = up(0.93, -0.06), [tc3x, tc3y] = up(0.965, 0.035), [tc4x, tc4y] = up(0.962, -0.028);
+      const [t0x, t0y] = on(0.925, 0), [tux, tuy] = up(1, 0.115), [tc1x, tc1y] = up(0.95, 0.075), [tnx, tny] = on(0.968, 0), [tlx, tly] = up(1, -0.09), [tc2x, tc2y] = up(0.95, -0.06), [tc3x, tc3y] = up(0.985, 0.04), [tc4x, tc4y] = up(0.985, -0.03);
       ctx.beginPath(); ctx.moveTo(t0x, t0y); ctx.quadraticCurveTo(tc1x, tc1y, tux, tuy); ctx.quadraticCurveTo(tc3x, tc3y, tnx, tny); ctx.quadraticCurveTo(tc4x, tc4y, tlx, tly); ctx.quadraticCurveTo(tc2x, tc2y, t0x, t0y); ctx.closePath(); ctx.fill();
     }
     ctx.shadowBlur = 0;
@@ -234,7 +235,7 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     const sweep = beat * Math.cos(phase - 2.6) - turn * 1.2; // which way, and how hard, the tail is moving
     const w = Math.max(-1, Math.min(1, sweep)) * 0.095; // seen from above the tail stays a blade; only a sliver of its face shows
     if (Math.abs(w) > 0.004) {
-      const [ax, ay] = on(0.87, 0), [ux, uy] = on(1, w), [c1x, c1y] = on(0.93, w * 0.75), [nx, ny] = on(0.955, w * 0.2), [lx2, ly2] = on(0.962, -w * 0.6), [c2x, c2y] = on(0.925, -w * 0.4);
+      const [ax, ay] = on(0.925, 0), [ux, uy] = on(1, w), [c1x, c1y] = on(0.955, w * 0.7), [nx, ny] = on(0.97, w * 0.1), [lx2, ly2] = on(1, -w * 0.78), [c2x, c2y] = on(0.955, -w * 0.55);
       ctx.save(); ctx.shadowBlur = 0; ctx.globalAlpha = a * (0.45 + 0.4 * Math.min(1, Math.abs(sweep)));
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(c1x, c1y, ux, uy); ctx.lineTo(nx, ny); ctx.lineTo(lx2, ly2); ctx.quadraticCurveTo(c2x, c2y, ax, ay); ctx.closePath(); ctx.fill(); ctx.restore();
     }
@@ -250,7 +251,7 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(c1x, c1y, tx2, ty2); ctx.stroke(); ctx.restore();
     };
     ctx.globalAlpha = 1; // clearly darker than the back
-    blade(0.345, 0.515, 0.495, -roll * 0.07 - 0.018 * beat * Math.sin(phase - 1), 0.013); // first dorsal: tall, swept back, over the rear of the pectorals
+    blade(0.365, 0.535, 0.515, -roll * 0.07 - 0.018 * beat * Math.sin(phase - 1), 0.013); // first dorsal: tall, swept back, over the rear of the pectorals
     blade(0.77, 0.808, 0.812, -roll * 0.008, 0.003); // second dorsal: tiny, just ahead of the tail stalk
     ctx.globalAlpha = 1;
   };

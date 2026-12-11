@@ -16,12 +16,12 @@ Great white, *Carcharodon carcharias*, drawn from photographs taken from straigh
 |---|---|---|
 | Body | `PROFILE` | Half-width at 17 points from snout to tail. Widest just ahead of the pectorals. The bump near the tail is the keel |
 | Spine | `spine`, 30 points | Laid along the path the head swam |
-| Pectoral fins | `fin(0.265, 0.36, 0.43, 0.215, ...)` | Held out like wings, tips swept back. They bank in a turn |
+| Pectoral fins | `fin(0.285, 0.38, 0.45, 0.215, ...)` | Held out like wings, tips swept back. They bank in a turn |
 | Pelvic fins | `fin(0.61, 0.655, 0.685, ...)` with `peek` | A small pair set low on the belly, mostly hidden from above. As the body rolls, one tip comes clear, rarely both |
-| First dorsal | `blade(0.345, ...)` in `details()` | Upright, so a dark blade on the midline, with a thread of light on its leading edge. It leans with the roll of the body. Its full triangle shows in the cast shadow |
+| First dorsal | `blade(0.365, ...)` in `details()` | Upright, so a dark blade on the midline, with a thread of light on its leading edge. It leans with the roll of the body. Its full triangle shows in the cast shadow |
 | Second dorsal | `blade(0.77, ...)` | Tiny, just ahead of the tail stalk. A small bump in the cast shadow |
 | Anal fin | cast shadow only | Under the body, so never seen from above. A small bump on the other side of the shadow |
-| Tail fin | end of `shape()`, `details()` | A tall crescent. Upright, so a blade from above; on each sweep its face turns up and both lobes show for a moment. The full crescent shows in the cast shadow |
+| Tail fin | end of `shape()`, `details()` | A tall crescent at the very end of the stalk, its two tips on one line. Upright, so a blade from above; on each sweep its face turns up and both lobes show for a moment. The full crescent shows in the cast shadow |
 | Wake | `wakes` | Two faint trails, left only while it is working. Gone in 9 s |
 
 ## Senses
