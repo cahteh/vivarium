@@ -289,10 +289,13 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     // Its turning arc: tight when slow, wider at speed. A goal too close to come round to cannot be
     // reached by turning harder, so it first swims clear in a straight line, then turns back to it.
     const Rt = L * (0.3 + 0.6 * Math.min(1, vel / (L * 0.38)));
-    const clear = !still && !facing && (act === "go" || act === "face") && Math.hypot(gx - x, gy - y) < 2.2 * Rt;
+    // "Too close" means inside the circle it would swim if it turned as hard as it can toward the goal.
+    const sd = d > 0 ? 1 : -1, ccx = x - Math.sin(th) * Rt * sd, ccy = y + Math.cos(th) * Rt * sd;
+    const clear = !still && !facing && (act === "go" || act === "face") && Math.hypot(gx - ccx, gy - ccy) < Rt * 1.1;
     const push = still ? 0 : act === "go" ? (facing || fast ? pace : clear ? 0.8 : 0.5) : act === "face" ? (clear ? 0.8 : 0.45) : beating ? 1 : 0;
-    effort += (push - effort) * Math.min(1, dt * 1.6);
-    vel += (effort * L * 0.16 - vel * 0.42) * dt; // thrust from the tail, drag from the water
+    const snap = fast ? 2.4 : 1; // going for something, it gets under way more than twice as quickly
+    effort += (push - effort) * Math.min(1, dt * 1.6 * snap);
+    vel += (effort * L * 0.16 - vel * 0.42) * dt * snap; // thrust from the tail, drag from the water
     // At rest it does not turn. It may drift a little, slowly, straight along its own line.
     const drift = act === "idle" || (act === "wander" && resting) ? L * 0.01 : 0;
     if (still && vel < Math.max(drift, L * 0.004)) vel = drift;
