@@ -220,6 +220,14 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     // the water and a sliver of the upper lobe shows on that side. The full crescent is seen in its cast shadow.
     const [r0x, r0y] = on(0.925, 0.018), [r1x, r1y] = on(0.925, -0.018), [tpx, tpy] = on(1, 0);
     ctx.beginPath(); ctx.moveTo(r0x, r0y); ctx.lineTo(tpx, tpy); ctx.lineTo(r1x, r1y); ctx.closePath(); ctx.fill();
+    if (!inCast) {
+      // The crescent itself, always part of the outline: seen a little from one side, so the upper
+      // lobe lies to one side of the tail and the lower lobe to the other. It opens and closes with the beat.
+      const sw = Math.max(-1, Math.min(1, beat * Math.cos(phase - 2.6) - turn * 1.2));
+      const u = 0.088 + 0.04 * sw, l = -(0.07 - 0.032 * sw);
+      const [ax, ay] = on(0.915, 0), [ux2, uy2] = past(1.045, u), [c1x, c1y] = on(0.955, u * 0.68), [nx, ny] = on(1, 0), [lx2, ly2] = past(1.035, l), [c2x, c2y] = on(0.955, l * 0.68), [e1x, e1y] = past(1.005, u * 0.4), [e2x, e2y] = past(1.005, l * 0.4);
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(c1x, c1y, ux2, uy2); ctx.quadraticCurveTo(e1x, e1y, nx, ny); ctx.quadraticCurveTo(e2x, e2y, lx2, ly2); ctx.quadraticCurveTo(c2x, c2y, ax, ay); ctx.closePath(); ctx.fill();
+    }
     if (inCast) {
       // In the cast shadow the light comes in at a slant, so the upright fins are thrown out sideways:
       // the dorsal as a swept triangle off the back, the tail as its full crescent.
@@ -240,16 +248,9 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     ctx.shadowBlur = 0;
   };
 
-  // What shows on top of the silhouette: the face of the tail fin as it sweeps, and the dorsal fins.
+  // What shows on top of the silhouette: the dorsal fins.
   const details = (a: number) => {
     ctx.fillStyle = "rgb(1, 5, 12)"; ctx.shadowBlur = 0;
-    const sweep = beat * Math.cos(phase - 2.6) - turn * 1.2; // which way, and how hard, the tail is moving
-    const w = Math.max(-1, Math.min(1, sweep)) * 0.125; // seen from above the tail stays a blade; only a sliver of its face shows
-    if (Math.abs(w) > 0.004) {
-      const [ax, ay] = on(0.915, 0), [ux, uy] = past(1.045, w), [c1x, c1y] = on(0.955, w * 0.68), [nx, ny] = on(1, 0), [lx2, ly2] = past(1.035, -w * 0.8), [c2x, c2y] = on(0.955, -w * 0.55), [e1x, e1y] = past(1.005, w * 0.4), [e2x, e2y] = past(1.005, -w * 0.33);
-      ctx.save(); ctx.shadowBlur = 0; ctx.globalAlpha = a * (0.45 + 0.4 * Math.min(1, Math.abs(sweep)));
-      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(c1x, c1y, ux, uy); ctx.quadraticCurveTo(e1x, e1y, nx, ny); ctx.quadraticCurveTo(e2x, e2y, lx2, ly2); ctx.quadraticCurveTo(c2x, c2y, ax, ay); ctx.closePath(); ctx.fill(); ctx.restore();
-    }
     // The upright fins. From straight above they are blades on the midline, a shade darker than the
     // back. In a turn the body rolls and the first dorsal leans into it, showing a sliver of its face.
     const roll = Math.max(-1, Math.min(1, turn / 0.55));
