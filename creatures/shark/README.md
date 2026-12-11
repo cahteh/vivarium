@@ -8,20 +8,20 @@ const remove = shark(habitat);
 
 ## Species
 
-Great white, *Carcharodon carcharias*. A cone of a snout, a heavy torpedo body widest just behind the gills, broad pointed pectoral fins held out like wings, and a narrow tail stalk with a flat keel on each side. It is drawn about a fifth as long as its water is wide, and soft at the edges, so it reads as a large animal a long way down.
+Great white, *Carcharodon carcharias*, drawn from photographs taken from straight above. A pointed snout, a heavy body widest just ahead of the pectoral fins, a slight taper to a thick tail stalk with a keel on each side, and pectoral fins held out and swept back like wings. It is drawn about a fifth as long as its water is wide, and soft at the edges, so it reads as a large animal a long way down.
 
 ## Anatomy
 
 | Part | In the code | Notes |
 |---|---|---|
-| Body | `PROFILE` | Half-width at 16 points from snout to tail. Widest just behind the gills. The bump near the tail is the keel |
+| Body | `PROFILE` | Half-width at 17 points from snout to tail. Widest just ahead of the pectorals. The bump near the tail is the keel |
 | Spine | `spine`, 30 points | Laid along the path the head swam |
-| Pectoral fins | `fin(0.26, 0.375, 0.445, 0.255, ...)` | Long and broad, held straight out like wings, tips swept back. They bank in a turn |
-| Pelvic fins | `fin(0.6, 0.655, 0.7, 0.088, ...)` | A small pair two thirds of the way back, tips just clear of the body |
-| First dorsal | `blade(0.37, ...)` in `details()` | Upright, so a dark blade on the midline. It leans into a turn. Its full triangle shows in the cast shadow |
+| Pectoral fins | `fin(0.265, 0.36, 0.43, 0.215, ...)` | Held out like wings, tips swept back. They bank in a turn |
+| Pelvic fins | `fin(0.61, 0.655, 0.685, ...)` with `peek` | A small pair set low on the belly, mostly hidden from above. As the body rolls, one tip comes clear, rarely both |
+| First dorsal | `blade(0.345, ...)` in `details()` | Upright, so a dark blade on the midline, with a thread of light on its leading edge. It leans with the roll of the body. Its full triangle shows in the cast shadow |
 | Second dorsal | `blade(0.77, ...)` | Tiny, just ahead of the tail stalk. A small bump in the cast shadow |
 | Anal fin | cast shadow only | Under the body, so never seen from above. A small bump on the other side of the shadow |
-| Tail fin | end of `shape()`, `details()` | A tall crescent. Upright, so a thin blade from above, with a sliver of its face on each sweep. The full crescent shows in the cast shadow |
+| Tail fin | end of `shape()`, `details()` | A tall crescent. Upright, so a blade from above; on each sweep its face turns up and both lobes show for a moment. The full crescent shows in the cast shadow |
 | Wake | `wakes` | Two faint trails, left only while it is working. Gone in 9 s |
 
 ## Senses
@@ -65,7 +65,7 @@ Numbers to change for one visible result each.
 | Trait | Look for | Now |
 |---|---|---|
 | Size | `L = Math.max(150, Math.min(W * 0.2, 300))` | A fifth of the width, 150 to 300 px |
-| Outline | `PROFILE` | 16 points |
+| Outline | `PROFILE` | 17 points |
 | Tail swing | `0.085` in `sway` | 8.5% of length at the tail tip |
 | Speed | `effort * L * 0.16` and drag `0.42` | About 0.38 lengths per second |
 | Agility | `Rt` | Turning circle of 0.3 to 0.9 lengths |
