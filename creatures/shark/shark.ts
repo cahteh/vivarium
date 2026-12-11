@@ -2,26 +2,26 @@
 //
 // It lives in an environment that gives it water to be seen through and a light to be lit by
 // (see environments/murky-depths). It draws two layers into the environment's box:
-//   body : the body, fins and two propeller wakes, drawn on a 2D canvas, then bent by the water.
+//   body : the body, fins and two faint wake trails, drawn on a 2D canvas, then bent by the water.
 //          It sits below the light, so the net of light slides across its back.
 //   cast : the shadow the body throws on the water below it. Same outline, softer, a little
 //          larger, set off away from the light. It sits above the light, so the net is dimmed
 //          inside it. The gap between body and cast shadow is what shows depth.
 //
 // Map of this file
-//   1. Body shape     how wide the shark is along its length
+//   1. Anatomy        how wide the shark is along its length
 //   2. shark()        set up the layers, then each frame: sense, decide, swim, draw
 //      2a. Layers     body and cast shadow, both seen through the water
 //      2b. Size       canvases follow the box; the shark is a fifth of the width, 150-300 px
 //      2c. Swimmer    position, heading, speed, tail, and what it is doing now (mode)
 //      2d. Body       the spine, laid along the path the head swam, and points on the outline
 //      2e. Draw       wakes, body, fins, tail fin, cast shadow
-//      2f. Frame      sense the pointer, choose a goal, swim to it, draw
+//      2f. Life       each frame: senses, behaviour, motion, depth, draw
 //      2g. Start      play only while on screen; one still frame for reduced motion
 // Original code. No dependencies.
 import type { MurkyDepths } from "../../environments/murky-depths/murky-depths";
 
-// ─── 1. Body shape ────────────────────────────────────────────────────────────
+// ─── 1. Anatomy ───────────────────────────────────────────────────────────────
 // Half-width of the body along its length (0 = snout, 1 = tail tip), as a share of length.
 const PROFILE: [number, number][] = [[0, 0], [0.02, 0.026], [0.07, 0.052], [0.15, 0.073], [0.25, 0.085], [0.35, 0.087], [0.46, 0.078], [0.58, 0.058], [0.7, 0.036], [0.79, 0.02], [0.85, 0.013], [0.88, 0.015], [0.92, 0.008], [1, 0.003]];
 const halfWidth = (s: number) => {
@@ -144,7 +144,7 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     ctx.setTransform(S, 0, 0, S, 0, 0);
     ctx.clearRect(0, 0, W, H);
 
-    // two wake trails, one per propeller: faint, widening, gone in a few seconds
+    // two wake trails, one off each side: faint, widening, gone in a few seconds
     ctx.lineCap = "round";
     for (const w of wakes) {
       for (let k = 1; k < w.length; k++) {
@@ -208,7 +208,7 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     ctx.shadowBlur = 0;
   };
 
-  // 2f. Frame
+  // 2f. Life
   let last = 0, t = 0, raf = 0, visible = false;
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
@@ -223,18 +223,20 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     cool -= dt; left -= dt;
     const fresh = px >= 0 && now - sensed < 2500; // the pointer is on the water and moving
     const pd = px >= 0 ? Math.hypot(px - x, py - y) : 1e9;
-    const R = Math.max(360, W / 2); // how far off it notices the pointer
+    const R = Math.hypot(W, H); // it senses a moving pointer anywhere in its water
     leanNow += ((px >= 0 ? (px / W - 0.5) * 2 : 0) - leanNow) * Math.min(1, dt * 0.8);
     const home = () => { mode = "wander"; resting = true; until = 2 + Math.random() * 3; };
 
-    // sense: the pointer. Near enough and moving: it swims through it; a little further: it turns to look.
-    if (mode === "wander" || mode === "notice") {
-      if (fresh && cool <= 0 && pd < R * 0.8) { mode = "through"; qx = px; qy = py; left = 22; }
-      else if (fresh && pd < R) { mode = "notice"; left = 3; }
+    // senses: the pointer. Near enough and moving: it swims through it; a little further: it turns to look.
+    // Busy with something else (hanging, crossing, looking back), a new movement can still draw it once it has cooled.
+    if (mode !== "through" && mode !== "run") {
+      if (fresh && cool <= 0 && pd < R * 0.8) { mode = "through"; qx = px; qy = py; left = 30; }
+      else if (fresh && mode === "wander") { mode = "notice"; left = 3; }
     }
     if (left <= 0 && mode !== "wander") home();
+    box.dataset.shark = mode; // what it is doing now, for anyone watching from outside
 
-    // decide: what it is doing: "go" swims to a point, "face" comes about to look at one, "idle" hangs still
+    // behaviour: what it is doing: "go" swims to a point, "face" comes about to look at one, "idle" hangs still
     let gx = tx, gy = ty, act: "wander" | "go" | "face" | "idle" = "wander", pace = 1;
     if (mode === "wander") {
       until -= dt;
@@ -261,9 +263,9 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     } else if (mode === "notice") { act = "face"; gx = px >= 0 ? px : x + Math.cos(th); gy = px >= 0 ? py : y + Math.sin(th); }
     else if (mode === "through") { // straight through the pointer, then either on to the far side or it stops and floats there
       if (fresh) { qx = px; qy = py; }
-      act = "go"; pace = 1.5; gx = qx; gy = qy;
+      act = "go"; pace = 1.9; gx = qx; gy = qy;
       if (Math.hypot(qx - x, qy - y) < L * 0.45) {
-        cool = 5; bx = qx; by = qy;
+        cool = 4; bx = qx; by = qy;
         if (Math.random() < 0.5) { mode = "hang"; left = 6 + Math.random() * 6; }
         else { mode = "cross"; left = 40; qx = Math.cos(th) > 0 ? W * 0.93 : W * 0.07; qy = Math.max(H * 0.15, Math.min(H * 0.85, y + Math.tan(Math.max(-0.6, Math.min(0.6, Math.sin(th)))) * Math.abs(qx - x))); }
       }
@@ -275,7 +277,7 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
       if (Math.hypot(gx - x, gy - y) < L * 0.8) { route.shift(); if (!route.length) home(); }
     }
 
-    // swim: burst and glide
+    // motion: burst and glide
     stroke -= dt;
     if (act === "wander" && !resting && stroke <= 0) { beating = !beating; stroke = beating ? 2.4 + Math.random() * 1.6 : 1.2 + Math.random() * 1.4; }
     let d = Math.atan2(gy - y, gx - x) - th;
