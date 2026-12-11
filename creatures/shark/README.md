@@ -3,45 +3,68 @@
 A shark's shadow, seen from straight above, far below the surface. One file: [shark.ts](shark.ts).
 
 ```ts
-const remove = shark(environment);
+const remove = shark(habitat);
 ```
 
-## What it does
+## Species
 
-| Mode | What starts it | What it does |
+No single species. The outline is drawn by eye as a large open-ocean shark: a stout body like a great white, with the long, swept pectoral fins of a blue shark. It is about a fifth as long as its water is wide.
+
+## Anatomy
+
+| Part | In the code | Notes |
+|---|---|---|
+| Body | `PROFILE` | Half-width at 14 points from snout to tail. Widest a third of the way back |
+| Spine | `spine`, 30 points | Laid along the path the head swam |
+| Pectoral fins | `fin(0.235, 0.335, 0.45, 0.172, ...)` | Long, narrow, swept back. They bank in a turn |
+| Pelvic fins | `fin(0.6, 0.66, 0.7, 0.05, ...)` | Small |
+| Tail fin | end of `shape()` | Upright, so a thin blade from above. Its face shows on each sweep |
+| Wake | `wakes` | Two faint trails, left only while it is working. Gone in 9 s |
+
+## Senses
+
+It has one sense: a moving pointer, anywhere in its water. A pointer that stops is forgotten after 2.5 s. After a pass it ignores the pointer for 4 s.
+
+## Behaviour
+
+| Mode | Trigger | What it does |
 |---|---|---|
 | `wander` | Default | Rests 4 to 9 s, then swims to a new spot. 85% of spots are at the left or right edge |
-| `notice` | Pointer moving within half the width | Turns to face the pointer for 3 s |
-| `through` | Pointer moving closer than that | Swims straight through the pointer |
+| `notice` | A pointer moves, far off | Turns to face it for 3 s |
+| `through` | A pointer moves, nearer | Swims straight through it |
 | `hang` | After `through`, half the time | Floats where the pointer was for 6 to 12 s |
 | `cross` | After `through`, the other half | Carries on to the far edge |
 | `look` | After `cross` | One look back at where the pointer was |
-| `run` | Now and then, by itself | A fast lap along one side |
+| `run` | Now and then, unprompted | A fast lap along one side |
 
-## How it moves
+The current mode is written to `data-shark` on the habitat's element.
+
+## Motion
 
 - **Burst and glide.** A few tail beats build speed, then it glides, then it beats again.
-- **Head first.** The spine is laid along the path the snout has just travelled (`trail`), so the tail comes round after the head in a turn.
+- **Head first.** The spine follows the path the snout has just travelled (`trail`), so the tail comes round after the head in a turn.
 - **No turning without speed.** Its turning circle is `Rt`: 0.3 body lengths when slow, 0.9 at speed. A goal too close to turn to makes it swim clear first, then come back.
 - **At rest** it does not turn. It may drift very slowly along its own line.
 
 ## Depth
 
-Two layers show depth. The body sits under the environment's light. The shadow it casts sits over the light, offset away from where the light comes from. High in the box the gap is wide and the shark reads as shallow. Low in the box the gap closes and it reads as deep.
+Two layers show depth. The body sits under the habitat's light. The shadow it casts sits over the light, offset away from where the light comes from. High in the water the gap is wide and the shark reads as shallow. Low in the water the gap closes and it reads as deep.
 
-## Dials
+## Habitat
 
-| To change | Look for | Now |
+Murky depths. It can live in any environment that gives it `box`, `light`, `through(canvas)`, `shafts(lean)`, `size()` and `draw(t, lean)`. See [murky-depths.ts](../../environments/murky-depths/murky-depths.ts) for the type.
+
+## Traits
+
+Numbers to change for one visible result each.
+
+| Trait | Look for | Now |
 |---|---|---|
 | Size | `L = Math.max(150, Math.min(W * 0.2, 300))` | A fifth of the width, 150 to 300 px |
-| Outline | `PROFILE` | Half-width at 14 points, snout to tail |
+| Outline | `PROFILE` | 14 points |
 | Tail swing | `0.09` in `sway` | 9% of length at the tail tip |
 | Speed | `effort * L * 0.16` and drag `0.42` | About 0.38 lengths per second |
-| Turning circle | `Rt` | 0.3 to 0.9 lengths |
-| Rest length | `until = 4 + Math.random() * 5` | 4 to 9 s |
-| Notice radius | `R = Math.max(360, W / 2)` | Half the width |
-| Water distortion | `bend` and `amp` | Low. Zero removes it |
-
-## What it needs from an environment
-
-`box`, `light` (a canvas to sit around), `through(canvas)`, `shafts(lean)`, `size()` and `draw(t, lean)`. See [murky-depths.ts](../../environments/murky-depths/murky-depths.ts) for the type.
+| Agility | `Rt` | Turning circle of 0.3 to 0.9 lengths |
+| Rest | `until = 4 + Math.random() * 5` | 4 to 9 s |
+| Curiosity | `pd < R * 0.8`, `cool = 4`, `pace = 1.9` | Comes from most of the water, at nearly twice cruising speed |
+| Shimmer | `bend` and `amp` | Low. Zero removes it |
