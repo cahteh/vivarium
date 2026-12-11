@@ -25,7 +25,7 @@ import type { MurkyDepths } from "../../environments/murky-depths/murky-depths";
 // Half-width of the body along its length (0 = snout, 1 = tail tip), as a share of length.
 // A great white (Carcharodon carcharias): a cone of a snout, a heavy body that is widest just ahead
 // of the pectoral fins, a slight taper, and a thick tail stalk with a flat keel on each side.
-const PROFILE: [number, number][] = [[0, 0], [0.015, 0.009], [0.045, 0.027], [0.09, 0.05], [0.14, 0.07], [0.19, 0.084], [0.235, 0.09], [0.28, 0.088], [0.36, 0.084], [0.48, 0.075], [0.6, 0.063], [0.72, 0.05], [0.81, 0.037], [0.86, 0.03], [0.885, 0.033], [0.925, 0.016], [1, 0.004]];
+const PROFILE: [number, number][] = [[0, 0], [0.015, 0.009], [0.045, 0.027], [0.09, 0.05], [0.14, 0.07], [0.19, 0.084], [0.235, 0.09], [0.28, 0.09], [0.36, 0.088], [0.48, 0.082], [0.6, 0.07], [0.72, 0.055], [0.81, 0.039], [0.86, 0.03], [0.885, 0.033], [0.925, 0.016], [1, 0.004]];
 const halfWidth = (s: number) => {
   for (let k = 1; k < PROFILE.length; k++) {
     const [s1, w1] = PROFILE[k];
