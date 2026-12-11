@@ -21,7 +21,7 @@ Great white, *Carcharodon carcharias*, drawn from photographs taken from straigh
 | First dorsal | `blade(0.365, ...)` in `details()` | Upright, so a dark blade on the midline, with a thread of light on its leading edge. It leans with the roll of the body. Its full triangle shows in the cast shadow |
 | Second dorsal | `blade(0.77, ...)` | Tiny, just ahead of the tail stalk. A small bump in the cast shadow |
 | Anal fin | cast shadow only | Under the body, so never seen from above. A small bump on the other side of the shadow |
-| Tail fin | end of `shape()`, `details()` | A tall crescent at the very end of the stalk, its two tips on one line. Upright, so a blade from above; on each sweep its face turns up and both lobes show for a moment. The full crescent shows in the cast shadow |
+| Tail fin | end of `shape()`, `details()` | A tall crescent at the very end of the stalk, its two tips on one line behind the end of the tail, so the fork sits where the tail ends. Upright, so a blade from above; on each sweep its face turns up and both lobes show for a moment. The full crescent shows in the cast shadow |
 | Wake | `wakes` | Two faint trails, left only while it is working. Gone in 9 s |
 
 ## Senses
