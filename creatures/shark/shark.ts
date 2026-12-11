@@ -24,8 +24,9 @@ import type { MurkyDepths } from "../../environments/murky-depths/murky-depths";
 // ─── 1. Anatomy ───────────────────────────────────────────────────────────────
 // Half-width of the body along its length (0 = snout, 1 = tail tip), as a share of length.
 // A great white (Carcharodon carcharias): a cone of a snout, a heavy body that is widest just ahead
-// of the pectoral fins, a slight taper, and a thick tail stalk with a flat keel on each side.
-const PROFILE: [number, number][] = [[0, 0], [0.015, 0.009], [0.045, 0.027], [0.09, 0.05], [0.14, 0.07], [0.2, 0.084], [0.25, 0.09], [0.3, 0.09], [0.36, 0.088], [0.48, 0.082], [0.6, 0.07], [0.72, 0.055], [0.81, 0.039], [0.87, 0.03], [0.9, 0.033], [0.935, 0.017], [1, 0.004]];
+// of the pectoral fins and holds that width to the middle of them, then a slight taper to a thick
+// tail stalk that carries well back, with a flat keel on each side.
+const PROFILE: [number, number][] = [[0, 0], [0.015, 0.009], [0.045, 0.027], [0.09, 0.05], [0.14, 0.07], [0.2, 0.084], [0.25, 0.09], [0.33, 0.09], [0.42, 0.087], [0.52, 0.081], [0.62, 0.072], [0.72, 0.061], [0.81, 0.049], [0.87, 0.04], [0.9, 0.041], [0.935, 0.022], [1, 0.005]];
 const halfWidth = (s: number) => {
   for (let k = 1; k < PROFILE.length; k++) {
     const [s1, w1] = PROFILE[k];
@@ -209,7 +210,7 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     // lower, their two tips on one line across the body. It stands upright, so
     // from straight above it is a thin blade. As the tail sweeps across, the fin turns its face to
     // the water and a sliver of the upper lobe shows on that side. The full crescent is seen in its cast shadow.
-    const [r0x, r0y] = on(0.925, 0.014), [r1x, r1y] = on(0.925, -0.014), [tpx, tpy] = on(1, 0);
+    const [r0x, r0y] = on(0.925, 0.018), [r1x, r1y] = on(0.925, -0.018), [tpx, tpy] = on(1, 0);
     ctx.beginPath(); ctx.moveTo(r0x, r0y); ctx.lineTo(tpx, tpy); ctx.lineTo(r1x, r1y); ctx.closePath(); ctx.fill();
     if (inCast) {
       // In the cast shadow the light comes in at a slant, so the upright fins are thrown out sideways:

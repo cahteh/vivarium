@@ -14,7 +14,7 @@ Great white, *Carcharodon carcharias*, drawn from photographs taken from straigh
 
 | Part | In the code | Notes |
 |---|---|---|
-| Body | `PROFILE` | Half-width at 17 points from snout to tail. Widest just ahead of the pectorals. The bump near the tail is the keel |
+| Body | `PROFILE` | Half-width at 17 points from snout to tail. Widest just ahead of the pectorals, holding that width to the middle of them, then a slight taper to a thick tail stalk. The bump near the tail is the keel |
 | Spine | `spine`, 30 points | Laid along the path the head swam |
 | Pectoral fins | `fin(0.285, 0.38, 0.45, 0.215, ...)` | Held out like wings, tips swept back. They bank in a turn |
 | Pelvic fins | `fin(0.61, 0.655, 0.685, ...)` with `peek` | A small pair set low on the belly, mostly hidden from above. As the body rolls, one tip comes clear, rarely both |
