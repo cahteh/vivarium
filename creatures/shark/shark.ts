@@ -1,4 +1,4 @@
-// The shark: a shadow far below the surface, seen from straight above.
+// The shark: a great white, a shadow far below the surface, seen from straight above.
 //
 // It lives in an environment that gives it water to be seen through and a light to be lit by
 // (see environments/murky-depths). It draws two layers into the environment's box:
@@ -23,7 +23,9 @@ import type { MurkyDepths } from "../../environments/murky-depths/murky-depths";
 
 // ─── 1. Anatomy ───────────────────────────────────────────────────────────────
 // Half-width of the body along its length (0 = snout, 1 = tail tip), as a share of length.
-const PROFILE: [number, number][] = [[0, 0], [0.02, 0.026], [0.07, 0.052], [0.15, 0.073], [0.25, 0.085], [0.35, 0.087], [0.46, 0.078], [0.58, 0.058], [0.7, 0.036], [0.79, 0.02], [0.85, 0.013], [0.88, 0.015], [0.92, 0.008], [1, 0.003]];
+// A great white (Carcharodon carcharias): a cone of a snout, a heavy torpedo body that is widest
+// just behind the gills, a long taper, and a narrow tail stalk with a flat keel on each side.
+const PROFILE: [number, number][] = [[0, 0], [0.012, 0.011], [0.04, 0.03], [0.08, 0.05], [0.14, 0.071], [0.23, 0.087], [0.31, 0.092], [0.42, 0.086], [0.54, 0.068], [0.66, 0.045], [0.76, 0.026], [0.83, 0.016], [0.875, 0.021], [0.92, 0.009], [1, 0.003]];
 const halfWidth = (s: number) => {
   for (let k = 1; k < PROFILE.length; k++) {
     const [s1, w1] = PROFILE[k];
@@ -112,7 +114,8 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     const pts = base.map((p, k) => {
       const s = k / N, a = base[Math.max(0, k - 1)], b = base[Math.min(N, k + 1)];
       const dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy) || 1;
-      const sway = beat * (0.09 * Math.sin(phase - s * 2.6) * s * s + 0.008 * Math.sin(phase - 0.6) * (1 - s)) * L;
+      // a stiff swimmer: the front two thirds hardly bend, and the tail stalk does the work
+      const sway = beat * (0.085 * Math.sin(phase - s * 2.2) * s * s * s + 0.008 * Math.sin(phase - 0.6) * (1 - s)) * L;
       return { x: p.x + (-dy / d) * sway, y: p.y + (dx / d) * sway };
     });
     spine = pts.map((p, k) => {
@@ -157,8 +160,8 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     }
 
     // the body: a soft edge, softer and fainter the deeper it is
-    ctx.globalAlpha = 0.92 - 0.22 * depth;
-    ctx.shadowColor = "rgba(1, 5, 12, 0.55)"; ctx.shadowBlur = L * 0.05 * (1 + 0.5 * depth) * S;
+    ctx.globalAlpha = 0.88 - 0.22 * depth; // a large animal a long way down
+    ctx.shadowColor = "rgba(1, 5, 12, 0.55)"; ctx.shadowBlur = L * 0.065 * (1 + 0.5 * depth) * S;
     shape();
     ctx.globalAlpha = 1;
 
@@ -191,15 +194,15 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     for (let k = N; k >= 0; k--) { const s = k / N, [qx, qy] = on(s, -halfWidth(s)); ctx.lineTo(qx, qy); }
     ctx.closePath(); ctx.fill();
     for (const sign of [1, -1]) {
-      fin(0.235, 0.335, 0.45, 0.172, sign); // pectoral: long, narrow, swept back
-      fin(0.6, 0.66, 0.7, 0.05, sign); // pelvic: small
+      fin(0.24, 0.365, 0.45, 0.2, sign); // pectoral: broad at the root, pointed, swept back like a wing
+      fin(0.61, 0.66, 0.69, 0.04, sign); // pelvic: small
     }
     // Tail fin. It stands upright, so from straight above it is a thin blade. As the tail sweeps
     // across, the fin turns its face to the water and its outline shows for a moment on that side.
     const [r0x, r0y] = on(0.875, 0.007), [r1x, r1y] = on(0.875, -0.007), [tpx, tpy] = on(1, 0);
     ctx.beginPath(); ctx.moveTo(r0x, r0y); ctx.lineTo(tpx, tpy); ctx.lineTo(r1x, r1y); ctx.closePath(); ctx.fill();
     const sweep = beat * Math.cos(phase - 2.6) - turn * 1.2; // which way, and how hard, the tail is moving
-    const w = Math.max(-1, Math.min(1, sweep)) * 0.085;
+    const w = Math.max(-1, Math.min(1, sweep)) * 0.1; // a tall crescent of a tail
     if (Math.abs(w) > 0.004) {
       const [ax, ay] = on(0.87, 0), [ux, uy] = on(1, w), [c1x, c1y] = on(0.93, w * 0.75), [nx, ny] = on(0.955, w * 0.2), [lx2, ly2] = on(0.975, -w * 0.4), [c2x, c2y] = on(0.93, -w * 0.3);
       ctx.save(); ctx.shadowBlur = 0; ctx.globalAlpha *= 0.3 + 0.35 * Math.min(1, Math.abs(sweep));
@@ -311,7 +314,7 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     x += Math.cos(th) * vel * dt; y += Math.sin(th) * vel * dt;
     if (!trail.length || Math.hypot(x - trail[0].x, y - trail[0].y) > 1.5) { trail.unshift({ x, y }); if (trail.length > 500) trail.length = 500; }
     beat += ((still ? 0.1 : 0.5 + 0.5 * Math.min(1.25, effort)) - beat) * Math.min(1, dt * 1.2); // how far the tail swings
-    phase += dt * (0.35 + 2.3 * effort); wt = t;
+    phase += dt * (0.3 + 1.9 * effort); // a slow, heavy beat wt = t;
 
     // depth and light: shallow at the top of the box, deep at the bottom. The cast shadow falls
     // away from where the environment's shafts of light come from.
