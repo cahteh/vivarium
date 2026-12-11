@@ -199,7 +199,7 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     ctx.closePath(); ctx.fill();
     for (const sign of [1, -1]) {
       fin(0.26, 0.375, 0.445, 0.255, sign); // pectoral: long and broad, held straight out like a wing, the tip swept back
-      fin(0.61, 0.66, 0.69, 0.04, sign); // pelvic: small
+      fin(0.6, 0.655, 0.7, 0.088, sign); // pelvic: a small pair, two thirds of the way back, their tips just clear of the body
     }
     // Tail fin: a tall crescent, the upper lobe a little longer than the lower. It stands upright, so
     // from straight above it is a thin blade. As the tail sweeps across, the fin turns its face to
@@ -213,6 +213,11 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
       const up = (s: number, h: number) => { const [qx, qy] = on(s, 0); return [qx + ux * h * L, qy + uy * h * L] as const; };
       const [d0x, d0y] = on(0.35, 0), [d1x, d1y] = on(0.49, 0), [dtx, dty] = up(0.485, 0.1), [dc1x, dc1y] = up(0.4, 0.085), [dc2x, dc2y] = up(0.465, 0.03);
       ctx.beginPath(); ctx.moveTo(d0x, d0y); ctx.quadraticCurveTo(dc1x, dc1y, dtx, dty); ctx.quadraticCurveTo(dc2x, dc2y, d1x, d1y); ctx.closePath(); ctx.fill();
+      // the two small fins near the tail: the second dorsal above, the anal fin below and a little behind it
+      for (const [s0, sT, s1, h] of [[0.765, 0.812, 0.815, 0.026], [0.795, 0.84, 0.842, -0.024]] as const) {
+        const [ax, ay] = on(s0, 0), [bx2, by2] = on(s1, 0), [tx2, ty2] = up(sT, h), [cx2, cy2] = up((s0 + sT) / 2, h * 0.8);
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(cx2, cy2, tx2, ty2); ctx.lineTo(bx2, by2); ctx.closePath(); ctx.fill();
+      }
       const [t0x, t0y] = on(0.895, 0), [tux, tuy] = up(1, 0.115), [tc1x, tc1y] = up(0.93, 0.08), [tnx, tny] = on(0.955, 0), [tlx, tly] = up(0.99, -0.085), [tc2x, tc2y] = up(0.93, -0.06), [tc3x, tc3y] = up(0.965, 0.035), [tc4x, tc4y] = up(0.962, -0.028);
       ctx.beginPath(); ctx.moveTo(t0x, t0y); ctx.quadraticCurveTo(tc1x, tc1y, tux, tuy); ctx.quadraticCurveTo(tc3x, tc3y, tnx, tny); ctx.quadraticCurveTo(tc4x, tc4y, tlx, tly); ctx.quadraticCurveTo(tc2x, tc2y, t0x, t0y); ctx.closePath(); ctx.fill();
     }
