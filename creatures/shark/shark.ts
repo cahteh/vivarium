@@ -1,4 +1,4 @@
-// The shark: a shadow far below the surface, seen from straight above.
+// The shark: a great white, a shadow far below the surface, seen from straight above.
 //
 // It lives in an environment that gives it water to be seen through and a light to be lit by
 // (see environments/murky-depths). It draws two layers into the environment's box:
@@ -23,11 +23,23 @@ import type { MurkyDepths } from "../../environments/murky-depths/murky-depths";
 
 // ─── 1. Anatomy ───────────────────────────────────────────────────────────────
 // Half-width of the body along its length (0 = snout, 1 = tail tip), as a share of length.
-const PROFILE: [number, number][] = [[0, 0], [0.02, 0.026], [0.07, 0.052], [0.15, 0.073], [0.25, 0.085], [0.35, 0.087], [0.46, 0.078], [0.58, 0.058], [0.7, 0.036], [0.79, 0.02], [0.85, 0.013], [0.88, 0.015], [0.92, 0.008], [1, 0.003]];
+// A great white (Carcharodon carcharias): a cone of a snout, a heavy body that is widest just ahead
+// of the pectoral fins and holds that width to the middle of them, then a slight taper to a thick
+// tail stalk that carries well back, in one even line with no bump before the tail.
+const PROFILE: [number, number][] = [[0, 0], [0.015, 0.009], [0.045, 0.027], [0.09, 0.05], [0.14, 0.07], [0.2, 0.084], [0.25, 0.09], [0.33, 0.09], [0.42, 0.087], [0.52, 0.081], [0.62, 0.072], [0.72, 0.061], [0.81, 0.049], [0.87, 0.04], [0.92, 0.031], [0.96, 0.02], [1, 0.006]];
+// A smooth curve through the points (a cubic through each pair, with slopes taken from the neighbours),
+// so the outline has no steps or bumps at the points themselves.
+const SLOPE = PROFILE.map((_, k) => {
+  const a = PROFILE[Math.max(0, k - 1)], b = PROFILE[Math.min(PROFILE.length - 1, k + 1)];
+  return (b[1] - a[1]) / (b[0] - a[0]);
+});
 const halfWidth = (s: number) => {
   for (let k = 1; k < PROFILE.length; k++) {
     const [s1, w1] = PROFILE[k];
-    if (s <= s1) { const [s0, w0] = PROFILE[k - 1]; const u = (s - s0) / (s1 - s0); return w0 + (w1 - w0) * (u * u * (3 - 2 * u)); }
+    if (s <= s1) {
+      const [s0, w0] = PROFILE[k - 1], h = s1 - s0, u = (s - s0) / h, u2 = u * u, u3 = u2 * u;
+      return Math.max(0, (2 * u3 - 3 * u2 + 1) * w0 + (u3 - 2 * u2 + u) * h * SLOPE[k - 1] + (-2 * u3 + 3 * u2) * w1 + (u3 - u2) * h * SLOPE[k]);
+    }
   }
   return 0;
 };
@@ -112,7 +124,8 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     const pts = base.map((p, k) => {
       const s = k / N, a = base[Math.max(0, k - 1)], b = base[Math.min(N, k + 1)];
       const dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy) || 1;
-      const sway = beat * (0.09 * Math.sin(phase - s * 2.6) * s * s + 0.008 * Math.sin(phase - 0.6) * (1 - s)) * L;
+      // a stiff swimmer: the front two thirds hardly bend, and the tail stalk does the work
+      const sway = beat * (0.085 * Math.sin(phase - s * 2.2) * s * s * s + 0.008 * Math.sin(phase - 0.6) * (1 - s)) * L;
       return { x: p.x + (-dy / d) * sway, y: p.y + (dx / d) * sway };
     });
     spine = pts.map((p, k) => {
@@ -129,6 +142,14 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     const k1 = Math.sin(qx * 0.026 + qy * 0.014 + wt * 0.9), k2 = Math.cos(qy * 0.034 - qx * 0.01 - wt * 0.65), k3 = Math.sin((qx + qy) * 0.042 + wt * 1.3);
     const amp = L * (0.002 + Math.abs(side) * 0.007) * rip;
     return [qx + (k1 + k3 * 0.25) * amp, qy + (k2 - k3 * 0.25) * amp] as const;
+  };
+
+  // past(s, side): as on(), but s may run past the tail tip (s > 1), straight on along the tail's line
+  const past = (s: number, side: number) => {
+    const [qx, qy] = on(Math.min(1, s), side);
+    if (s <= 1) return [qx, qy] as const;
+    const a = spine[N - 1], b = spine[N], d = Math.hypot(b.x - a.x, b.y - a.y) || 1, e = (s - 1) * L;
+    return [qx + ((b.x - a.x) / d) * e, qy + ((b.y - a.y) / d) * e] as const;
   };
 
   const fin = (s0: number, s1: number, tipS: number, tipOut0: number, sign: number) => {
@@ -157,25 +178,28 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     }
 
     // the body: a soft edge, softer and fainter the deeper it is
-    ctx.globalAlpha = 0.92 - 0.22 * depth;
-    ctx.shadowColor = "rgba(1, 5, 12, 0.55)"; ctx.shadowBlur = L * 0.05 * (1 + 0.5 * depth) * S;
+    // Drawn solid, then faded as one piece, so no seam shows where a fin overlaps the body.
+    const fade = (a: number) => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.shadowBlur = 0; ctx.globalCompositeOperation = "destination-in"; ctx.fillStyle = `rgba(0, 0, 0, ${a})`; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore(); };
+    const bodyA = 0.86 - 0.22 * depth; // a large animal a long way down
+    ctx.shadowColor = "rgba(1, 5, 12, 0.55)"; ctx.shadowBlur = L * 0.065 * (1 + 0.5 * depth) * S;
     shape();
-    ctx.globalAlpha = 1;
+    fade(bodyA);
+    details(bodyA);
 
     // The cast shadow: the same outline thrown on the water below, away from the light. Larger and
     // softer than the body, further from it when the shark is shallow, close under it when deep.
     {
-      const b = ctx; ctx = castL.ctx; rip = 1.2;
+      const b = ctx; ctx = castL.ctx; rip = 1.2; inCast = true;
       ctx.setTransform(castL.S, 0, 0, castL.S, 0, 0); ctx.clearRect(0, 0, W, H);
       const mx = x - Math.cos(th) * L * 0.42, my = y - Math.sin(th) * L * 0.42; // middle of the body
       ctx.save();
       ctx.translate(mx + castX, my + castY); ctx.scale(1.06, 1.06); ctx.translate(-mx, -my);
-      ctx.globalAlpha = castA;
       ctx.shadowColor = "rgba(1, 5, 12, 0.7)"; ctx.shadowBlur = L * 0.14 * (1 + 0.5 * depth) * castL.S;
       shape();
       ctx.restore();
+      fade(castA);
       // not under the body itself: there the light on its back is left alone
-      rip = 1; ctx.globalCompositeOperation = "destination-out"; ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+      rip = 1; inCast = false; ctx.globalCompositeOperation = "destination-out"; ctx.globalAlpha = 1; ctx.shadowBlur = 0;
       shape();
       ctx.globalCompositeOperation = "source-over";
       ctx = b;
@@ -184,28 +208,73 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
 
   // Depth and the cast shadow, set each frame in 2f.
   let depth = 0.4, castX = 0, castY = 0, castA = 0.45;
+  let inCast = false; // drawing the cast shadow, not the body
   const shape = () => {
     ctx.fillStyle = "rgb(1, 5, 12)";
     ctx.beginPath();
     for (let k = 0; k <= N; k++) { const s = k / N, [qx, qy] = on(s, halfWidth(s)); if (k) ctx.lineTo(qx, qy); else ctx.moveTo(qx, qy); }
     for (let k = N; k >= 0; k--) { const s = k / N, [qx, qy] = on(s, -halfWidth(s)); ctx.lineTo(qx, qy); }
     ctx.closePath(); ctx.fill();
+    const roll = Math.max(-1, Math.min(1, turn / 0.55));
     for (const sign of [1, -1]) {
-      fin(0.235, 0.335, 0.45, 0.172, sign); // pectoral: long, narrow, swept back
-      fin(0.6, 0.66, 0.7, 0.05, sign); // pelvic: small
+      fin(0.285, 0.38, 0.45, 0.215, sign); // pectoral: long and broad, held straight out like a wing, the tip swept back
+      // pelvic: a small pair set low on the belly, mostly hidden under the body from above. As the
+      // body rolls in a turn or with the tail beat, one tip comes clear on that side, rarely both.
+      const peek = sign * (roll * 0.9 + 0.7 * beat * Math.sin(phase - 1.6));
+      fin(0.61, 0.655, 0.685, halfWidth(0.67) + 0.004 + 0.02 * Math.max(-1, Math.min(1, peek)), sign);
     }
-    // Tail fin. It stands upright, so from straight above it is a thin blade. As the tail sweeps
-    // across, the fin turns its face to the water and its outline shows for a moment on that side.
-    const [r0x, r0y] = on(0.875, 0.007), [r1x, r1y] = on(0.875, -0.007), [tpx, tpy] = on(1, 0);
+    // Tail fin: a tall crescent at the very end of the stalk, the upper lobe a little longer than the
+    // lower, their two tips on one line across the body. It stands upright, so
+    // from straight above it is a thin blade. As the tail sweeps across, the fin turns its face to
+    // the water and a sliver of the upper lobe shows on that side. The full crescent is seen in its cast shadow.
+    const [r0x, r0y] = on(0.925, 0.018), [r1x, r1y] = on(0.925, -0.018), [tpx, tpy] = on(1, 0);
     ctx.beginPath(); ctx.moveTo(r0x, r0y); ctx.lineTo(tpx, tpy); ctx.lineTo(r1x, r1y); ctx.closePath(); ctx.fill();
-    const sweep = beat * Math.cos(phase - 2.6) - turn * 1.2; // which way, and how hard, the tail is moving
-    const w = Math.max(-1, Math.min(1, sweep)) * 0.085;
-    if (Math.abs(w) > 0.004) {
-      const [ax, ay] = on(0.87, 0), [ux, uy] = on(1, w), [c1x, c1y] = on(0.93, w * 0.75), [nx, ny] = on(0.955, w * 0.2), [lx2, ly2] = on(0.975, -w * 0.4), [c2x, c2y] = on(0.93, -w * 0.3);
-      ctx.save(); ctx.shadowBlur = 0; ctx.globalAlpha *= 0.3 + 0.35 * Math.min(1, Math.abs(sweep));
-      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(c1x, c1y, ux, uy); ctx.lineTo(nx, ny); ctx.lineTo(lx2, ly2); ctx.quadraticCurveTo(c2x, c2y, ax, ay); ctx.closePath(); ctx.fill(); ctx.restore();
+    if (!inCast) {
+      // The crescent itself, always part of the outline: seen a little from one side, so the upper
+      // lobe lies to one side of the tail and the lower lobe to the other. It opens and closes with the beat.
+      const sw = Math.max(-1, Math.min(1, beat * Math.cos(phase - 2.6) - turn * 1.2));
+      const u = 0.088 + 0.04 * sw, l = -(0.07 - 0.032 * sw);
+      const [ax, ay] = on(0.915, 0), [ux2, uy2] = past(1.045, u), [c1x, c1y] = on(0.955, u * 0.68), [nx, ny] = on(1, 0), [lx2, ly2] = past(1.035, l), [c2x, c2y] = on(0.955, l * 0.68), [e1x, e1y] = past(1.005, u * 0.4), [e2x, e2y] = past(1.005, l * 0.4);
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(c1x, c1y, ux2, uy2); ctx.quadraticCurveTo(e1x, e1y, nx, ny); ctx.quadraticCurveTo(e2x, e2y, lx2, ly2); ctx.quadraticCurveTo(c2x, c2y, ax, ay); ctx.closePath(); ctx.fill();
+    }
+    if (inCast) {
+      // In the cast shadow the light comes in at a slant, so the upright fins are thrown out sideways:
+      // the dorsal as a swept triangle off the back, the tail as its full crescent.
+      const cl = Math.hypot(castX, castY) || 1, ux = castX / cl, uy = castY / cl;
+      const up = (s: number, h: number) => { const [qx, qy] = past(s, 0); return [qx + ux * h * L, qy + uy * h * L] as const; };
+      const [d0x, d0y] = on(0.37, 0), [d1x, d1y] = on(0.515, 0), [dtx, dty] = up(0.51, 0.105), [dc1x, dc1y] = up(0.42, 0.09), [dc2x, dc2y] = up(0.49, 0.03);
+      ctx.beginPath(); ctx.moveTo(d0x, d0y); ctx.quadraticCurveTo(dc1x, dc1y, dtx, dty); ctx.quadraticCurveTo(dc2x, dc2y, d1x, d1y); ctx.closePath(); ctx.fill();
+      // the two small fins near the tail: the second dorsal above, the anal fin below and a little behind it
+      for (const [s0, sT, s1, h] of [[0.765, 0.812, 0.815, 0.026], [0.795, 0.84, 0.842, -0.024]] as const) {
+        const [ax, ay] = on(s0, 0), [bx2, by2] = on(s1, 0), [tx2, ty2] = up(sT, h), [cx2, cy2] = up((s0 + sT) / 2, h * 0.8);
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(cx2, cy2, tx2, ty2); ctx.lineTo(bx2, by2); ctx.closePath(); ctx.fill();
+      }
+      // The lobes are large enough that their trailing edge, tip to tip, runs through the end of the
+      // tail: the fork of the crescent sits where the tail ends, with no point left between the lobes.
+      const [t0x, t0y] = on(0.915, 0), [tux, tuy] = up(1.045, 0.15), [tc1x, tc1y] = up(0.95, 0.1), [tnx, tny] = on(1, 0), [tlx, tly] = up(1.035, -0.12), [tc2x, tc2y] = up(0.95, -0.08), [tc3x, tc3y] = up(1.005, 0.06), [tc4x, tc4y] = up(1.005, -0.05);
+      ctx.beginPath(); ctx.moveTo(t0x, t0y); ctx.quadraticCurveTo(tc1x, tc1y, tux, tuy); ctx.quadraticCurveTo(tc3x, tc3y, tnx, tny); ctx.quadraticCurveTo(tc4x, tc4y, tlx, tly); ctx.quadraticCurveTo(tc2x, tc2y, t0x, t0y); ctx.closePath(); ctx.fill();
     }
     ctx.shadowBlur = 0;
+  };
+
+  // What shows on top of the silhouette: the dorsal fins.
+  const details = (a: number) => {
+    ctx.fillStyle = "rgb(1, 5, 12)"; ctx.shadowBlur = 0;
+    // The upright fins. From straight above they are blades on the midline, a shade darker than the
+    // back. In a turn the body rolls and the first dorsal leans into it, showing a sliver of its face.
+    const roll = Math.max(-1, Math.min(1, turn / 0.55));
+    const blade = (s0: number, sTip: number, s1: number, lean: number, thick: number) => {
+      const [ax, ay] = on(s0, 0), [bx2, by2] = on(s1, 0), [tx2, ty2] = on(sTip, lean);
+      const [c1x, c1y] = on((s0 + sTip) / 2, lean * 0.7 + thick), [c2x, c2y] = on((s0 + sTip) / 2, lean * 0.3 - thick);
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(c1x, c1y, tx2, ty2); ctx.lineTo(bx2, by2); ctx.quadraticCurveTo(c2x, c2y, ax, ay); ctx.closePath(); ctx.fill();
+      // a thread of light along its leading edge, where the fin stands up into the brighter water
+      ctx.save(); ctx.globalAlpha = 0.16 * a; ctx.strokeStyle = "rgb(150, 205, 240)"; ctx.lineWidth = Math.max(1, thick * L * 0.18);
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(c1x, c1y, tx2, ty2); ctx.stroke(); ctx.restore();
+    };
+    ctx.globalAlpha = 1; // clearly darker than the back
+    blade(0.365, 0.535, 0.515, -roll * 0.07 - 0.018 * beat * Math.sin(phase - 1), 0.013); // first dorsal: tall, swept back, over the rear of the pectorals
+    blade(0.77, 0.808, 0.812, -roll * 0.008, 0.003); // second dorsal: tiny, just ahead of the tail stalk
+    ctx.globalAlpha = 1;
   };
 
   // 2f. Life
@@ -289,10 +358,13 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     // Its turning arc: tight when slow, wider at speed. A goal too close to come round to cannot be
     // reached by turning harder, so it first swims clear in a straight line, then turns back to it.
     const Rt = L * (0.3 + 0.6 * Math.min(1, vel / (L * 0.38)));
-    const clear = !still && !facing && (act === "go" || act === "face") && Math.hypot(gx - x, gy - y) < 2.2 * Rt;
+    // "Too close" means inside the circle it would swim if it turned as hard as it can toward the goal.
+    const sd = d > 0 ? 1 : -1, ccx = x - Math.sin(th) * Rt * sd, ccy = y + Math.cos(th) * Rt * sd;
+    const clear = !still && !facing && (act === "go" || act === "face") && Math.hypot(gx - ccx, gy - ccy) < Rt * 1.1;
     const push = still ? 0 : act === "go" ? (facing || fast ? pace : clear ? 0.8 : 0.5) : act === "face" ? (clear ? 0.8 : 0.45) : beating ? 1 : 0;
-    effort += (push - effort) * Math.min(1, dt * 1.6);
-    vel += (effort * L * 0.16 - vel * 0.42) * dt; // thrust from the tail, drag from the water
+    const snap = fast ? 2.4 : 1; // going for something, it gets under way more than twice as quickly
+    effort += (push - effort) * Math.min(1, dt * 1.6 * snap);
+    vel += (effort * L * 0.16 - vel * 0.42) * dt * snap; // thrust from the tail, drag from the water
     // At rest it does not turn. It may drift a little, slowly, straight along its own line.
     const drift = act === "idle" || (act === "wander" && resting) ? L * 0.01 : 0;
     if (still && vel < Math.max(drift, L * 0.004)) vel = drift;
@@ -308,7 +380,7 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     x += Math.cos(th) * vel * dt; y += Math.sin(th) * vel * dt;
     if (!trail.length || Math.hypot(x - trail[0].x, y - trail[0].y) > 1.5) { trail.unshift({ x, y }); if (trail.length > 500) trail.length = 500; }
     beat += ((still ? 0.1 : 0.5 + 0.5 * Math.min(1.25, effort)) - beat) * Math.min(1, dt * 1.2); // how far the tail swings
-    phase += dt * (0.35 + 2.3 * effort); wt = t;
+    phase += dt * (0.3 + 1.9 * effort); // a slow, heavy beat wt = t;
 
     // depth and light: shallow at the top of the box, deep at the bottom. The cast shadow falls
     // away from where the environment's shafts of light come from.

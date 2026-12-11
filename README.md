@@ -40,7 +40,7 @@ The code is plain TypeScript with no runtime dependencies. It needs a browser wi
 
 ### Shark
 
-A shadow far below the surface. Details are in [creatures/shark](creatures/shark).
+A great white, seen as a shadow far below the surface. Details are in [creatures/shark](creatures/shark).
 
 - **Behaviour.** It rests, then roams. Mostly it keeps to the edges.
 - **Senses.** A moving pointer. It turns to look, then swims straight through it.
