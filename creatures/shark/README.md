@@ -16,9 +16,11 @@ Great white, *Carcharodon carcharias*. A cone of a snout, a heavy torpedo body w
 |---|---|---|
 | Body | `PROFILE` | Half-width at 16 points from snout to tail. Widest just behind the gills. The bump near the tail is the keel |
 | Spine | `spine`, 30 points | Laid along the path the head swam |
-| Pectoral fins | `fin(0.24, 0.365, 0.45, 0.2, ...)` | Broad at the root, pointed, swept back. They bank in a turn |
+| Pectoral fins | `fin(0.26, 0.375, 0.445, 0.255, ...)` | Long and broad, held straight out like wings, tips swept back. They bank in a turn |
 | Pelvic fins | `fin(0.61, 0.66, 0.69, 0.04, ...)` | Small |
-| Tail fin | end of `shape()` | A tall crescent. Upright, so a thin blade from above. Its face shows on each sweep |
+| First dorsal | `blade(0.37, ...)` in `details()` | Upright, so a dark blade on the midline. It leans into a turn. Its full triangle shows in the cast shadow |
+| Second dorsal | `blade(0.77, ...)` | Tiny, just ahead of the tail stalk |
+| Tail fin | end of `shape()`, `details()` | A tall crescent. Upright, so a thin blade from above, with a sliver of its face on each sweep. The full crescent shows in the cast shadow |
 | Wake | `wakes` | Two faint trails, left only while it is working. Gone in 9 s |
 
 ## Senses
@@ -49,7 +51,7 @@ The current mode is written to `data-shark` on the habitat's element.
 
 ## Depth
 
-Two layers show depth. The body sits under the habitat's light. The shadow it casts sits over the light, offset away from where the light comes from. High in the water the gap is wide and the shark reads as shallow. Low in the water the gap closes and it reads as deep.
+Two layers show depth. The body sits under the habitat's light. The shadow it casts sits over the light, offset away from where the light comes from. Because the light comes in at a slant, the shadow also shows what cannot be seen from above: the dorsal fin and the crescent of the tail. High in the water the gap is wide and the shark reads as shallow. Low in the water the gap closes and it reads as deep.
 
 ## Habitat
 

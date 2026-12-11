@@ -160,25 +160,28 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     }
 
     // the body: a soft edge, softer and fainter the deeper it is
-    ctx.globalAlpha = 0.88 - 0.22 * depth; // a large animal a long way down
+    // Drawn solid, then faded as one piece, so no seam shows where a fin overlaps the body.
+    const fade = (a: number) => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.shadowBlur = 0; ctx.globalCompositeOperation = "destination-in"; ctx.fillStyle = `rgba(0, 0, 0, ${a})`; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore(); };
+    const bodyA = 0.86 - 0.22 * depth; // a large animal a long way down
     ctx.shadowColor = "rgba(1, 5, 12, 0.55)"; ctx.shadowBlur = L * 0.065 * (1 + 0.5 * depth) * S;
     shape();
-    ctx.globalAlpha = 1;
+    fade(bodyA);
+    details(bodyA);
 
     // The cast shadow: the same outline thrown on the water below, away from the light. Larger and
     // softer than the body, further from it when the shark is shallow, close under it when deep.
     {
-      const b = ctx; ctx = castL.ctx; rip = 1.2;
+      const b = ctx; ctx = castL.ctx; rip = 1.2; inCast = true;
       ctx.setTransform(castL.S, 0, 0, castL.S, 0, 0); ctx.clearRect(0, 0, W, H);
       const mx = x - Math.cos(th) * L * 0.42, my = y - Math.sin(th) * L * 0.42; // middle of the body
       ctx.save();
       ctx.translate(mx + castX, my + castY); ctx.scale(1.06, 1.06); ctx.translate(-mx, -my);
-      ctx.globalAlpha = castA;
       ctx.shadowColor = "rgba(1, 5, 12, 0.7)"; ctx.shadowBlur = L * 0.14 * (1 + 0.5 * depth) * castL.S;
       shape();
       ctx.restore();
+      fade(castA);
       // not under the body itself: there the light on its back is left alone
-      rip = 1; ctx.globalCompositeOperation = "destination-out"; ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+      rip = 1; inCast = false; ctx.globalCompositeOperation = "destination-out"; ctx.globalAlpha = 1; ctx.shadowBlur = 0;
       shape();
       ctx.globalCompositeOperation = "source-over";
       ctx = b;
@@ -187,6 +190,7 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
 
   // Depth and the cast shadow, set each frame in 2f.
   let depth = 0.4, castX = 0, castY = 0, castA = 0.45;
+  let inCast = false; // drawing the cast shadow, not the body
   const shape = () => {
     ctx.fillStyle = "rgb(1, 5, 12)";
     ctx.beginPath();
@@ -194,21 +198,49 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     for (let k = N; k >= 0; k--) { const s = k / N, [qx, qy] = on(s, -halfWidth(s)); ctx.lineTo(qx, qy); }
     ctx.closePath(); ctx.fill();
     for (const sign of [1, -1]) {
-      fin(0.24, 0.365, 0.45, 0.2, sign); // pectoral: broad at the root, pointed, swept back like a wing
+      fin(0.26, 0.375, 0.445, 0.255, sign); // pectoral: long and broad, held straight out like a wing, the tip swept back
       fin(0.61, 0.66, 0.69, 0.04, sign); // pelvic: small
     }
-    // Tail fin. It stands upright, so from straight above it is a thin blade. As the tail sweeps
-    // across, the fin turns its face to the water and its outline shows for a moment on that side.
+    // Tail fin: a tall crescent, the upper lobe a little longer than the lower. It stands upright, so
+    // from straight above it is a thin blade. As the tail sweeps across, the fin turns its face to
+    // the water and a sliver of the upper lobe shows on that side. The full crescent is seen in its cast shadow.
     const [r0x, r0y] = on(0.875, 0.007), [r1x, r1y] = on(0.875, -0.007), [tpx, tpy] = on(1, 0);
     ctx.beginPath(); ctx.moveTo(r0x, r0y); ctx.lineTo(tpx, tpy); ctx.lineTo(r1x, r1y); ctx.closePath(); ctx.fill();
-    const sweep = beat * Math.cos(phase - 2.6) - turn * 1.2; // which way, and how hard, the tail is moving
-    const w = Math.max(-1, Math.min(1, sweep)) * 0.1; // a tall crescent of a tail
-    if (Math.abs(w) > 0.004) {
-      const [ax, ay] = on(0.87, 0), [ux, uy] = on(1, w), [c1x, c1y] = on(0.93, w * 0.75), [nx, ny] = on(0.955, w * 0.2), [lx2, ly2] = on(0.975, -w * 0.4), [c2x, c2y] = on(0.93, -w * 0.3);
-      ctx.save(); ctx.shadowBlur = 0; ctx.globalAlpha *= 0.3 + 0.35 * Math.min(1, Math.abs(sweep));
-      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(c1x, c1y, ux, uy); ctx.lineTo(nx, ny); ctx.lineTo(lx2, ly2); ctx.quadraticCurveTo(c2x, c2y, ax, ay); ctx.closePath(); ctx.fill(); ctx.restore();
+    if (inCast) {
+      // In the cast shadow the light comes in at a slant, so the upright fins are thrown out sideways:
+      // the dorsal as a swept triangle off the back, the tail as its full crescent.
+      const cl = Math.hypot(castX, castY) || 1, ux = castX / cl, uy = castY / cl;
+      const up = (s: number, h: number) => { const [qx, qy] = on(s, 0); return [qx + ux * h * L, qy + uy * h * L] as const; };
+      const [d0x, d0y] = on(0.35, 0), [d1x, d1y] = on(0.49, 0), [dtx, dty] = up(0.485, 0.1), [dc1x, dc1y] = up(0.4, 0.085), [dc2x, dc2y] = up(0.465, 0.03);
+      ctx.beginPath(); ctx.moveTo(d0x, d0y); ctx.quadraticCurveTo(dc1x, dc1y, dtx, dty); ctx.quadraticCurveTo(dc2x, dc2y, d1x, d1y); ctx.closePath(); ctx.fill();
+      const [t0x, t0y] = on(0.895, 0), [tux, tuy] = up(1, 0.115), [tc1x, tc1y] = up(0.93, 0.08), [tnx, tny] = on(0.955, 0), [tlx, tly] = up(0.99, -0.085), [tc2x, tc2y] = up(0.93, -0.06), [tc3x, tc3y] = up(0.965, 0.035), [tc4x, tc4y] = up(0.962, -0.028);
+      ctx.beginPath(); ctx.moveTo(t0x, t0y); ctx.quadraticCurveTo(tc1x, tc1y, tux, tuy); ctx.quadraticCurveTo(tc3x, tc3y, tnx, tny); ctx.quadraticCurveTo(tc4x, tc4y, tlx, tly); ctx.quadraticCurveTo(tc2x, tc2y, t0x, t0y); ctx.closePath(); ctx.fill();
     }
     ctx.shadowBlur = 0;
+  };
+
+  // What shows on top of the silhouette: the face of the tail fin as it sweeps, and the dorsal fins.
+  const details = (a: number) => {
+    ctx.fillStyle = "rgb(1, 5, 12)"; ctx.shadowBlur = 0;
+    const sweep = beat * Math.cos(phase - 2.6) - turn * 1.2; // which way, and how hard, the tail is moving
+    const w = Math.max(-1, Math.min(1, sweep)) * 0.075; // seen from above the tail stays a blade; only a sliver of its face shows
+    if (Math.abs(w) > 0.004) {
+      const [ax, ay] = on(0.87, 0), [ux, uy] = on(1, w), [c1x, c1y] = on(0.93, w * 0.75), [nx, ny] = on(0.955, w * 0.2), [lx2, ly2] = on(0.98, -w * 0.35), [c2x, c2y] = on(0.93, -w * 0.25);
+      ctx.save(); ctx.shadowBlur = 0; ctx.globalAlpha = a * (0.3 + 0.35 * Math.min(1, Math.abs(sweep)));
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(c1x, c1y, ux, uy); ctx.lineTo(nx, ny); ctx.lineTo(lx2, ly2); ctx.quadraticCurveTo(c2x, c2y, ax, ay); ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+    // The upright fins. From straight above they are blades on the midline, a shade darker than the
+    // back. In a turn the body rolls and the first dorsal leans into it, showing a sliver of its face.
+    const roll = Math.max(-1, Math.min(1, turn / 0.55));
+    const blade = (s0: number, sTip: number, s1: number, lean: number, thick: number) => {
+      const [ax, ay] = on(s0, 0), [bx2, by2] = on(s1, 0), [tx2, ty2] = on(sTip, lean);
+      const [c1x, c1y] = on((s0 + sTip) / 2, lean * 0.7 + thick), [c2x, c2y] = on((s0 + sTip) / 2, lean * 0.3 - thick);
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(c1x, c1y, tx2, ty2); ctx.lineTo(bx2, by2); ctx.quadraticCurveTo(c2x, c2y, ax, ay); ctx.closePath(); ctx.fill();
+    };
+    ctx.globalAlpha = Math.min(1, a + 0.14); // a shade darker than the back
+    blade(0.37, 0.495, 0.485, -roll * 0.05, 0.009); // first dorsal: tall, swept back, over the rear of the pectorals
+    blade(0.77, 0.808, 0.812, -roll * 0.008, 0.003); // second dorsal: tiny, just ahead of the tail stalk
+    ctx.globalAlpha = 1;
   };
 
   // 2f. Life
