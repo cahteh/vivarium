@@ -25,12 +25,21 @@ import type { MurkyDepths } from "../../environments/murky-depths/murky-depths";
 // Half-width of the body along its length (0 = snout, 1 = tail tip), as a share of length.
 // A great white (Carcharodon carcharias): a cone of a snout, a heavy body that is widest just ahead
 // of the pectoral fins and holds that width to the middle of them, then a slight taper to a thick
-// tail stalk that carries well back, with a flat keel on each side.
-const PROFILE: [number, number][] = [[0, 0], [0.015, 0.009], [0.045, 0.027], [0.09, 0.05], [0.14, 0.07], [0.2, 0.084], [0.25, 0.09], [0.33, 0.09], [0.42, 0.087], [0.52, 0.081], [0.62, 0.072], [0.72, 0.061], [0.81, 0.049], [0.87, 0.04], [0.9, 0.041], [0.935, 0.022], [1, 0.005]];
+// tail stalk that carries well back, in one even line with no bump before the tail.
+const PROFILE: [number, number][] = [[0, 0], [0.015, 0.009], [0.045, 0.027], [0.09, 0.05], [0.14, 0.07], [0.2, 0.084], [0.25, 0.09], [0.33, 0.09], [0.42, 0.087], [0.52, 0.081], [0.62, 0.072], [0.72, 0.061], [0.81, 0.049], [0.87, 0.04], [0.92, 0.031], [0.96, 0.02], [1, 0.006]];
+// A smooth curve through the points (a cubic through each pair, with slopes taken from the neighbours),
+// so the outline has no steps or bumps at the points themselves.
+const SLOPE = PROFILE.map((_, k) => {
+  const a = PROFILE[Math.max(0, k - 1)], b = PROFILE[Math.min(PROFILE.length - 1, k + 1)];
+  return (b[1] - a[1]) / (b[0] - a[0]);
+});
 const halfWidth = (s: number) => {
   for (let k = 1; k < PROFILE.length; k++) {
     const [s1, w1] = PROFILE[k];
-    if (s <= s1) { const [s0, w0] = PROFILE[k - 1]; const u = (s - s0) / (s1 - s0); return w0 + (w1 - w0) * (u * u * (3 - 2 * u)); }
+    if (s <= s1) {
+      const [s0, w0] = PROFILE[k - 1], h = s1 - s0, u = (s - s0) / h, u2 = u * u, u3 = u2 * u;
+      return Math.max(0, (2 * u3 - 3 * u2 + 1) * w0 + (u3 - 2 * u2 + u) * h * SLOPE[k - 1] + (-2 * u3 + 3 * u2) * w1 + (u3 - u2) * h * SLOPE[k]);
+    }
   }
   return 0;
 };
