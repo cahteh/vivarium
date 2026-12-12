@@ -297,8 +297,8 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     const home = () => { mode = "wander"; resting = true; until = 2 + Math.random() * 3; };
 
     // senses: the pointer. Near enough and moving: it swims through it; a little further: it turns to look.
-    // Busy with something else (hanging, crossing, looking back), a new movement can still draw it once it has cooled.
-    if (mode !== "through" && mode !== "run") {
+    // Busy with something else (a run, hanging, crossing, looking back), a new movement can still draw it once it has cooled.
+    if (mode !== "through") {
       if (fresh && cool <= 0 && pd < R * 0.8) { mode = "through"; qx = px; qy = py; left = 30; }
       else if (fresh && mode === "wander") { mode = "notice"; left = 3; }
     }
@@ -355,9 +355,9 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     const still = act === "idle" || (act === "wander" && resting) || (act === "face" && Math.abs(d) < 0.16);
     // sent somewhere: first a few small beats to come about, then an even, unhurried swim
     const fast = mode === "run" || mode === "through";
-    // Its turning arc: tight when slow, wider at speed. A goal too close to come round to cannot be
+    // Its turning arc: tight when slow, wider at speed, and about half as wide when it is going for something. A goal too close to come round to cannot be
     // reached by turning harder, so it first swims clear in a straight line, then turns back to it.
-    const Rt = L * (0.3 + 0.6 * Math.min(1, vel / (L * 0.38)));
+    const sp = Math.min(1, vel / (L * 0.38)), Rt = L * (fast ? 0.25 + 0.2 * sp : 0.3 + 0.6 * sp);
     // "Too close" means inside the circle it would swim if it turned as hard as it can toward the goal.
     const sd = d > 0 ? 1 : -1, ccx = x - Math.sin(th) * Rt * sd, ccy = y + Math.cos(th) * Rt * sd;
     const clear = !still && !facing && (act === "go" || act === "face") && Math.hypot(gx - ccx, gy - ccy) < Rt * 1.1;
