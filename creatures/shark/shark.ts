@@ -91,6 +91,7 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
   let route: [number, number][] = []; // a fast run: the points still to pass
   let bx = 0, by = 0; // where the pointer was when it swam through it
   let qx = 0, qy = 0, cool = 0, left = 0; // where it was sent, time before the pointer can draw it again, time left in this mode
+  let passed = 0; // when it last swam through the pointer
 
   const onMove = (e: PointerEvent) => { const r = box.getBoundingClientRect(); px = e.clientX - r.left; py = e.clientY - r.top; sensed = performance.now(); };
   const onLeave = () => { px = -1; };
@@ -299,7 +300,11 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
     // senses: the pointer. Near enough and moving: it swims through it; a little further: it turns to look.
     // Busy with something else (a run, hanging, crossing, looking back), a new movement can still draw it once it has cooled.
     if (mode !== "through") {
-      if (fresh && cool <= 0 && pd < R * 0.8) { mode = "through"; qx = px; qy = py; left = 30; }
+      // A movement is owed an answer until it has swum through it, even if the pointer has since come to rest.
+      // The pause after a pass only holds for a pointer still near that spot; one moved elsewhere draws it at once.
+      const owed = px >= 0 && sensed > passed;
+      const elsewhere = Math.hypot(px - bx, py - by) > L * 1.2;
+      if (owed && (cool <= 0 || elsewhere) && pd < R * 0.8) { mode = "through"; qx = px; qy = py; left = 30; }
       else if (fresh && mode === "wander") { mode = "notice"; left = 3; }
     }
     if (left <= 0 && mode !== "wander") home();
@@ -334,7 +339,7 @@ export function shark(env: MurkyDepths, still = matchMedia("(prefers-reduced-mot
       if (fresh) { qx = px; qy = py; }
       act = "go"; pace = 1.9; gx = qx; gy = qy;
       if (Math.hypot(qx - x, qy - y) < L * 0.45) {
-        cool = 4; bx = qx; by = qy;
+        cool = 4; bx = qx; by = qy; passed = performance.now();
         if (Math.random() < 0.5) { mode = "hang"; left = 6 + Math.random() * 6; }
         else { mode = "cross"; left = 40; qx = Math.cos(th) > 0 ? W * 0.93 : W * 0.07; qy = Math.max(H * 0.15, Math.min(H * 0.85, y + Math.tan(Math.max(-0.6, Math.min(0.6, Math.sin(th)))) * Math.abs(qx - x))); }
       }

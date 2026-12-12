@@ -26,7 +26,7 @@ Great white, *Carcharodon carcharias*, drawn from photographs taken from straigh
 
 ## Senses
 
-It has one sense: a moving pointer, anywhere in its water. A pointer that stops is forgotten after 2.5 s. After a pass it ignores the pointer for 4 s. Whatever else it is doing, even a run, a moving pointer draws it.
+It has one sense: a moving pointer, anywhere in its water. Every movement is answered once: it is remembered until the shark has swum through it, even if the pointer has since stopped. After a pass it leaves a pointer near that spot alone for 4 s; one moved elsewhere draws it at once. Whatever else it is doing, even a run, a movement draws it. A pointer left resting gets one visit.
 
 ## Behaviour
 
