@@ -26,7 +26,7 @@ Great white, *Carcharodon carcharias*, drawn from photographs taken from straigh
 
 ## Senses
 
-It has one sense: a moving pointer, anywhere in its water. A pointer that stops is forgotten after 2.5 s. After a pass it ignores the pointer for 4 s.
+It has one sense: a moving pointer, anywhere in its water. A pointer that stops is forgotten after 2.5 s. After a pass it ignores the pointer for 4 s. Whatever else it is doing, even a run, a moving pointer draws it.
 
 ## Behaviour
 
@@ -47,7 +47,7 @@ The current mode is written to `data-shark` on the habitat's element.
 - **Stiff body.** The front two thirds hardly bend. The tail stalk does the work, in a slow, heavy beat.
 - **Burst and glide.** A few tail beats build speed, then it glides, then it beats again.
 - **Head first.** The spine follows the path the snout has just travelled (`trail`), so the tail comes round after the head in a turn.
-- **No turning without speed.** Its turning circle is `Rt`: 0.3 body lengths when slow, 0.9 at speed. A goal too close to turn to makes it swim clear first, then come back.
+- **No turning without speed.** Its turning circle is `Rt`: 0.3 body lengths when slow, 0.9 at speed; going for the pointer or on a run, 0.25 to 0.45, so it comes round to you instead of looping wide. A goal too close to turn to makes it swim clear first, then come back.
 - **At rest** it does not turn. It may drift very slowly along its own line.
 
 ## Depth
